@@ -41,11 +41,15 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
+#bgp{position:fixed;inset:0;z-index:-1;background:center/cover no-repeat;display:none}
+#bgp::after{content:'';position:absolute;inset:0;background:var(--bg);opacity:var(--veil,.72)}
+body.hasbg #bgp{display:block}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body class="locked">
+<div id="bgp" aria-hidden="true"></div>
 
 <style>
 .nav{position:fixed;z-index:20;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line)}
@@ -211,6 +215,8 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
     <input type="date" id="tx-date">
     <label class="l" for="tx-cat">Kategori</label>
     <select id="tx-cat"></select>
+    <label class="l" for="tx-acct">Dompet atau rekening</label>
+    <select id="tx-acct"></select>
     <label class="l" for="tx-desc">Catatan</label>
     <input id="tx-desc" maxlength="60" autocomplete="off" placeholder="Misalnya makan siang">
     <p class="ai-n" id="tx-hint" hidden style="margin:10px 0 0"></p>
@@ -303,6 +309,7 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
   </form>
 </dialog>
 
+<input type="file" id="bg-in" accept="image/*" hidden>
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -340,12 +347,13 @@ var uid=function(){return 't'+Date.now().toString(36)+Math.random().toString(36)
 
 /* ---------- data ---------- */
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function seedData(){return {v:1,sample:false,tx:[],budgets:{},goals:[],bills:[],rem:cleanRem(null),ai:cleanAI(null,'')}}
+function seedData(){return {v:1,sample:false,tx:[],budgets:{},goals:[],accts:cleanAccts(null),lastAcct:'',bills:[],rem:cleanRem(null),ai:cleanAI(null,'')}}
 function cleanAI(o,legacy){
   var k=(o&&o.keys)||{},g=function(v){return typeof v==='string'&&!/^sk-ant-/.test(v)?v.slice(0,300):''};
   var meta=g(k.meta)||g(legacy),prov=(o&&o.provider)||(g(legacy)?'meta':'gemini');
   return {provider:prov==='meta'?'meta':'gemini',keys:{gemini:g(k.gemini),meta:meta},gmodel:(o&&typeof o.gmodel==='string'&&/^[\w.\-]{3,60}$/.test(o.gmodel))?o.gmodel:'gemini-3.8-flash'};
 }
+function cleanAccts(a){var d=['Tunai','Rekening bank','E-wallet'];if(!Array.isArray(a))return d;var out=[];a.forEach(function(x){x=String(x||'').trim().slice(0,24);if(x&&out.indexOf(x)<0&&out.length<12)out.push(x)});return out}
 function cleanRem(o){o=o||{};var hm=function(v,d){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:d},sent={};
   if(o.sent&&typeof o.sent==='object')Object.keys(o.sent).slice(0,400).forEach(function(k){if(o.sent[k]&&k.length<80)sent[k]=1});
   return {on:!!o.on,weekly:o.weekly!==false,time:hm(o.time,'08:00'),wtime:hm(o.wtime,'19:00'),sent:sent}}
@@ -358,13 +366,14 @@ function cleanBills(a){
 }
 function sanitize(o){
   if(!o||!Array.isArray(o.tx))throw new Error('format');
+  var accts=cleanAccts(o.accts);
   var tx=o.tx.filter(function(t){return t&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&(t.type==='in'||t.type==='out')&&isFinite(+t.amt)&&+t.amt>0})
-    .map(function(t,i){return {id:String(t.id||('i'+i+uid())),date:t.date,type:t.type,cat:String(t.cat||'Lainnya').slice(0,40),desc:String(t.desc||'').slice(0,60),amt:Math.round(+t.amt)}});
+    .map(function(t,i){return {id:String(t.id||('i'+i+uid())),date:t.date,type:t.type,cat:String(t.cat||'Lainnya').slice(0,40),desc:String(t.desc||'').slice(0,60),amt:Math.round(+t.amt),acct:accts.indexOf(String(t.acct||''))>=0?String(t.acct):''}});
   var budgets={};
   if(o.budgets&&typeof o.budgets==='object')OUT.forEach(function(c){var v=+o.budgets[c];if(v>0)budgets[c]=Math.round(v)});
   var goals=(Array.isArray(o.goals)?o.goals:[]).filter(function(g){return g&&g.name&&+g.target>0})
     .map(function(g,i){return {id:String(g.id||('g'+i+uid())),name:String(g.name).slice(0,40),target:Math.round(+g.target),saved:Math.max(0,Math.round(+g.saved||0)),due:/^\d{4}-\d{2}-\d{2}$/.test(g.due)?g.due:''}});
-  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,bills:cleanBills(o.bills),rem:cleanRem(o.rem),ai:cleanAI(o.ai,o.apiKey)};
+  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,accts:accts,lastAcct:accts.indexOf(o.lastAcct)>=0?o.lastAcct:'',bills:cleanBills(o.bills),rem:cleanRem(o.rem),ai:cleanAI(o.ai,o.apiKey)};
 }
 var SEC='kasku.sec',ITER=310000,S=null,CK=null,curSalt=null,curIter=ITER,chain=Promise.resolve(),fails=0,lockMode='login';
 var TE=new TextEncoder(),TD=new TextDecoder();
@@ -506,7 +515,7 @@ function insights(m){
   return a;
 }
 function txRow(t){
-  return '<li class="tx"><span class="dot" style="background:'+catColor(t.cat,t.type)+'"></span><div class="tx-m"><b>'+esc(t.desc||t.cat)+'</b><small>'+esc(t.cat)+'</small></div>'
+  return '<li class="tx"><span class="dot" style="background:'+catColor(t.cat,t.type)+'"></span><div class="tx-m"><b>'+esc(t.desc||t.cat)+'</b><small>'+esc(t.cat)+(t.acct?' · '+esc(t.acct):'')+'</small></div>'
    +'<span class="tx-a '+t.type+'">'+(t.type==='in'?'+':'-')+rp(t.amt)+'</span>'
    +'<button type="button" class="icon-btn" data-act="edit" data-id="'+esc(t.id)+'" aria-label="Ubah '+esc(t.desc||t.cat)+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></li>';
 }
@@ -755,7 +764,7 @@ function fillCats(type,sel){var list=type==='in'?INC:OUT;$('#tx-cat').innerHTML=
 function openTx(id,pre){
   var t=id?S.tx.filter(function(x){return x.id===id})[0]:null;editing=t||null;
   var src=t||pre||null;
-  var type=src?src.type:'out';$('#tx-type-'+type).checked=true;fillCats(type,src&&src.cat);
+  var type=src?src.type:'out';$('#tx-type-'+type).checked=true;fillCats(type,src&&src.cat);fillAccts(t?(t.acct||''):(S.lastAcct||''));
   $('#tx-amt').value=src?fmtNum(src.amt):'';
   $('#tx-date').value=src?src.date:(ui.month===THIS_M?TODAY:ui.month+'-01');
   $('#tx-desc').value=src?src.desc:'';$('#tx-err').textContent='';
@@ -780,7 +789,8 @@ $('#fTx').addEventListener('submit',function(e){
   var type=$('#tx-type-in').checked?'in':'out',amt=parseNum($('#tx-amt').value),date=$('#tx-date').value;
   if(!amt){$('#tx-err').textContent='Isi jumlah lebih dari nol.';$('#tx-amt').focus();return}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){$('#tx-err').textContent='Pilih tanggal transaksi.';return}
-  var o={type:type,amt:amt,date:date,cat:$('#tx-cat').value,desc:$('#tx-desc').value.trim()};
+  var o={type:type,amt:amt,date:date,cat:$('#tx-cat').value,desc:$('#tx-desc').value.trim(),acct:$('#tx-acct').value};
+  if(o.acct)S.lastAcct=o.acct;
   if(editing){Object.assign(editing,o)}else{o.id=uid();S.tx.push(o)}
   ui.month=date.slice(0,7);persist();$('#dTx').close();render();toast('Transaksi disimpan');
 });
@@ -841,7 +851,7 @@ var acts={
   },
   exportJson:function(){var c=Object.assign({},S);delete c.ai;delete c.rem;offer('kasku-cadangan-'+TODAY+'.json',JSON.stringify(c,null,2))},
   exportCsv:function(){
-    var rows=['Tanggal,Jenis,Kategori,Catatan,Jumlah'].concat(S.tx.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).map(function(t){return [t.date,t.type==='in'?'Pemasukan':'Pengeluaran',t.cat,t.desc,t.amt].map(csvCell).join(',')}));
+    var rows=['Tanggal,Jenis,Kategori,Dompet,Catatan,Jumlah'].concat(S.tx.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).map(function(t){return [t.date,t.type==='in'?'Pemasukan':'Pengeluaran',t.cat,t.acct||'',t.desc,t.amt].map(csvCell).join(',')}));
     offer('kasku-transaksi-'+TODAY+'.csv','\ufeff'+rows.join('\n'));
   },
   scan:function(){if(!curKey()){needKey();return}$('#scan-in').click()},
@@ -852,10 +862,10 @@ var acts={
   keySave:function(){var v=$('#api-key').value.trim();if(v.length<20||/\s/.test(v)){toast('Kunci API tidak valid. Tempel kunci lengkap dari penyedia AI');return}S.ai.keys[S.ai.provider]=v;persist();render();toast('Kunci disimpan')},
   keyDel:function(){S.ai.keys[S.ai.provider]='';persist();render();toast('Kunci dihapus')},
   importPick:function(){$('#imp').click()},
-  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Data contoh dihapus')},
+  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],accts:S.accts,lastAcct:S.lastAcct||'',bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Data contoh dihapus')},
   resetAll:function(el){
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Klik lagi untuk menghapus';clearTimeout(armT);armT=setTimeout(function(){el.classList.remove('armed');el.textContent='Hapus semua data'},4000);return}
-    S={v:1,sample:false,tx:[],budgets:{},goals:[],bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Semua data dihapus');
+    S={v:1,sample:false,tx:[],budgets:{},goals:[],accts:S.accts,lastAcct:S.lastAcct||'',bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Semua data dihapus');
   }
 };
 document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var f=acts[el.dataset.act];if(f)f(el,e)});
@@ -1088,6 +1098,106 @@ document.addEventListener('change',function(e){
   if(t.id==='b-rep'){billRepUI();return}
   if((t.id==='rem-time'||t.id==='rem-wtime')&&/^\d{2}:\d{2}$/.test(t.value)){if(t.id==='rem-time')S.rem.time=t.value;else S.rem.wtime=t.value;persist();toast('Jam disimpan')}
 });
+
+/* ---------- dompet / rekening ---------- */
+function fillAccts(sel){
+  var o='<option value="">Belum dipilih</option>'+S.accts.map(function(a){return '<option value="'+esc(a)+'"'+(a===sel?' selected':'')+'>'+esc(a)+'</option>'}).join('');
+  $('#tx-acct').innerHTML=o;
+}
+function acctBalances(){
+  var m={},any=false;S.accts.forEach(function(a){m[a]=0});m['']=0;
+  S.tx.forEach(function(t){var k=(t.acct&&m.hasOwnProperty(t.acct))?t.acct:'';if(k)any=true;m[k]+=(t.type==='in'?t.amt:-t.amt)});
+  return {m:m,any:any};
+}
+function acctCard(){
+  var r=acctBalances();if(!r.any)return '';
+  var names=S.accts.slice();if(r.m['']!==0)names.push('');
+  var tot=names.reduce(function(s,n){return s+r.m[n]},0);
+  return '<section class="card" style="margin-bottom:12px"><h3>Posisi uang</h3><ul class="alist">'
+    +names.map(function(n){return '<li><span>'+esc(n||'Belum ditentukan')+'</span><b'+(r.m[n]<0?' style="color:var(--out)"':'')+'>'+rp(r.m[n])+'</b></li>'}).join('')
+    +'<li class="alist-t"><span>Total</span><b>'+rp(tot)+'</b></li></ul></section>';
+}
+var ACSTYLE='<style>.alist{list-style:none;margin:0;padding:0;display:grid;gap:8px}.alist li{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:15px}.alist li b{font-family:var(--f-display)}.alist-t{border-top:1px solid var(--line);padding-top:8px;font-weight:700}.arow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.arow:first-of-type{border-top:0}.bgprev{width:100%;height:120px;border-radius:12px;border:1px solid var(--line);background:var(--surface2) center/cover no-repeat;margin:4px 0 10px}</style>';
+function acctSettings(){
+  var h='<section class="card"><h3>Dompet dan rekening</h3><p>Tempat uangmu disimpan. Pilih salah satunya saat mencatat transaksi, lalu lihat posisi tiap tempat di Ringkasan.</p>';
+  h+=S.accts.map(function(a,i){return '<div class="arow"><span>'+esc(a)+'</span><button type="button" class="btn sm danger" data-act="acctDel" data-i="'+i+'">Hapus</button></div>'}).join('');
+  h+='<label class="sr" for="acct-new">Nama dompet baru</label><div class="ai-row" style="margin-top:10px"><input id="acct-new" maxlength="24" autocomplete="off" placeholder="Misalnya Dana atau BCA"><button type="button" class="btn sm primary" data-act="acctAdd">Tambah</button></div>';
+  if(S.tx.some(function(t){return !t.acct})&&S.accts.length){
+    h+='<label class="l2" for="acct-bulk">Transaksi lama yang belum punya dompet</label><div class="ai-row"><select id="acct-bulk" class="fld" style="margin:0">'+S.accts.map(function(a){return '<option value="'+esc(a)+'">'+esc(a)+'</option>'}).join('')+'</select><button type="button" class="btn sm" data-act="acctBulk">Terapkan</button></div>';
+  }
+  return h+'</section>';
+}
+/* ---------- latar foto ---------- */
+var BGK='kasku.bg',BGV='kasku.bgv',bgVeil=0.72,bgData='';
+function applyBg(){
+  var d=document.getElementById('bgp');if(!d)return;
+  d.style.backgroundImage=bgData?'url("'+bgData+'")':'none';
+  d.style.setProperty('--veil',String(bgVeil));
+  document.body.classList.toggle('hasbg',!!bgData);
+}
+function loadBg(){try{bgData=localStorage.getItem(BGK)||'';if(!/^data:image\/(jpeg|png|webp);base64,/.test(bgData))bgData='';var v=parseFloat(localStorage.getItem(BGV));if(v>=0.3&&v<=0.95)bgVeil=v}catch(e){}applyBg()}
+function photoToData(file){return new Promise(function(res,rej){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){
+    try{
+      var tries=[[1280,.8],[1024,.7],[800,.6]],out='';
+      for(var i=0;i<tries.length;i++){
+        var sc=Math.min(1,tries[i][0]/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*sc)),h=Math.max(1,Math.round(img.height*sc));
+        var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+        out=c.toDataURL('image/jpeg',tries[i][1]);if(out.length<900000)break;
+      }
+      URL.revokeObjectURL(url);res(out);
+    }catch(e){URL.revokeObjectURL(url);rej(e)}
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('img'))};
+  img.src=url;
+})}
+function themeSettings(){
+  return '<section class="card"><h3>Foto latar</h3><p>Pakai fotomu sendiri sebagai latar aplikasi. Foto disimpan di perangkat ini saja dan tidak ikut cadangan.</p>'
+   +(bgData?'<div class="bgprev" id="bgprev" style="background-image:url(\''+bgData+'\')" role="img" aria-label="Foto latar saat ini"></div>':'')
+   +'<div class="row"><button type="button" class="btn primary" data-act="bgPick">'+(bgData?'Ganti foto':'Pilih foto')+'</button>'+(bgData?'<button type="button" class="btn danger" data-act="bgClear">Hapus foto</button>':'')+'</div>'
+   +(bgData?'<label class="l2" for="bg-veil" style="margin-top:12px">Ketebalan lapisan penutup</label><input type="range" id="bg-veil" min="30" max="95" value="'+Math.round(bgVeil*100)+'" style="width:100%"><p style="margin-top:4px">Makin tebal, foto makin pudar dan tulisan makin mudah dibaca.</p>':'')
+   +'</section>';
+}
+var vData0=views.data;
+views.data=function(){var h=vData0(),i=h.lastIndexOf('<section class="card"><h3>Privasi</h3>');
+  var add=ACSTYLE+acctSettings()+themeSettings();
+  return i<0?h+add:h.slice(0,i)+add+h.slice(i)};
+var vR1=views.ringkasan;
+views.ringkasan=function(){var h=vR1(),k=h.indexOf('<div class="grid2">'),c=ACSTYLE+acctCard();return k<0?h+c:h.slice(0,k)+c+h.slice(k)};
+Object.assign(acts,{
+  acctAdd:function(){
+    var i=$('#acct-new'),n=i.value.trim().slice(0,24);
+    if(!n){i.focus();return}
+    if(S.accts.some(function(a){return a.toLowerCase()===n.toLowerCase()})){toast('Nama itu sudah ada');return}
+    if(S.accts.length>=12){toast('Maksimal 12 dompet');return}
+    S.accts.push(n);persist();render();toast('Dompet ditambahkan');
+  },
+  acctDel:function(el){
+    if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Yakin?';return}
+    var n=S.accts[+el.dataset.i];if(n===undefined)return;
+    S.accts.splice(+el.dataset.i,1);S.tx.forEach(function(t){if(t.acct===n)t.acct=''});if(S.lastAcct===n)S.lastAcct='';
+    persist();render();toast('Dompet dihapus. Transaksinya jadi belum ditentukan.');
+  },
+  acctBulk:function(){
+    var v=$('#acct-bulk').value,n=0;S.tx.forEach(function(t){if(!t.acct){t.acct=v;n++}});
+    persist();render();toast(n+' transaksi dimasukkan ke '+v);
+  },
+  bgPick:function(){$('#bg-in').click()},
+  bgClear:function(){bgData='';try{localStorage.removeItem(BGK)}catch(e){}applyBg();render();toast('Foto latar dihapus')}
+});
+$('#bg-in').addEventListener('change',function(e){
+  var f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(!/^image\//.test(f.type)){toast('Pilih berkas gambar');return}
+  photoToData(f).then(function(d){
+    try{localStorage.setItem(BGK,d)}catch(x){toast('Foto terlalu besar untuk disimpan di peramban ini');return}
+    bgData=d;applyBg();render();toast('Foto latar dipasang');
+  }).catch(function(){toast('Foto tidak bisa dibaca. Coba foto lain.')});
+});
+document.addEventListener('input',function(e){
+  if(e.target.id==='bg-veil'){bgVeil=Math.min(.95,Math.max(.3,(+e.target.value||72)/100));applyBg();try{localStorage.setItem(BGV,String(bgVeil))}catch(x){}}
+});
+loadBg();
 
 window.addEventListener('hashchange',route);
 boot();
