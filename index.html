@@ -94,7 +94,7 @@ main{max-width:1000px;margin:0 auto;padding:16px 16px 150px}
     <b id="mlabel"></b>
     <button type="button" data-act="mnext" id="mnext" aria-label="Bulan berikutnya"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
-  <button type="button" class="icon-btn lockbtn" data-act="lock" aria-label="Kunci Kasku" title="Kunci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button></div>
+  </div>
 </header>
 <div id="banner"></div>
 
@@ -141,6 +141,15 @@ main{max-width:1000px;margin:0 auto;padding:16px 16px 150px}
 </main>
 
 <style>
+.fab.fab2{bottom:134px;background:var(--navy);color:#fff}
+@media (min-width:880px){.fab.fab2{bottom:86px}}
+.scan-img{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--surface2);margin:12px 0}
+.ai-n{color:var(--muted);font-size:14px;margin:-6px 0 12px}
+.ai-row{display:flex;gap:8px;margin-bottom:10px}
+.ai-row input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2)}
+.ai-out{white-space:pre-wrap;font-size:15px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
+.ai-out:empty{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;background:var(--surface2);color:var(--ink);border:1px solid var(--line)}
 .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
 .btn.gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
@@ -173,6 +182,15 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
 </style>
 <button class="fab" id="fab" type="button" data-act="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Catat</button>
 
+<button class="fab fab2" id="scanbtn" type="button" data-act="scan" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/></svg>Scan nota</button>
+<input type="file" id="scan-in" accept="image/*" hidden>
+<dialog id="dScan" aria-labelledby="dScanT">
+  <h2 id="dScanT">Scan nota</h2>
+  <img id="scan-img" class="scan-img" alt="Foto nota yang sedang dibaca">
+  <p id="scan-st" role="status" style="font-weight:600"></p>
+  <footer><button type="button" class="btn" id="scan-x" data-act="scanX">Batal</button></footer>
+</dialog>
+
 <dialog id="dTx" aria-labelledby="dTxT">
   <form id="fTx" novalidate>
     <header><h2 id="dTxT">Catat transaksi</h2><button type="button" class="icon-btn" data-act="closeDlg" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
@@ -188,6 +206,7 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
     <select id="tx-cat"></select>
     <label class="l" for="tx-desc">Catatan</label>
     <input id="tx-desc" maxlength="60" autocomplete="off" placeholder="Misalnya makan siang">
+    <p class="ai-n" id="tx-hint" hidden style="margin:10px 0 0"></p>
     <p class="err" id="tx-err" role="alert"></p>
     <footer>
       <button type="button" class="btn danger" id="tx-del" data-act="txdel" hidden>Hapus</button>
@@ -257,18 +276,6 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
   </form>
 </div>
 
-<dialog id="dPw" aria-labelledby="dPwT">
-  <form id="fPw" novalidate>
-    <header><h2 id="dPwT">Ganti kata sandi</h2><button type="button" class="icon-btn" data-act="closeDlg" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-    <label class="l" for="pw-new">Kata sandi baru</label>
-    <input type="password" id="pw-new" autocomplete="new-password">
-    <label class="l" for="pw-new2">Ulangi kata sandi baru</label>
-    <input type="password" id="pw-new2" autocomplete="new-password">
-    <p class="err" id="pw-err" role="alert"></p>
-    <footer><button type="submit" class="btn primary">Simpan</button></footer>
-  </form>
-</dialog>
-
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -315,7 +322,7 @@ function sanitize(o){
   if(o.budgets&&typeof o.budgets==='object')OUT.forEach(function(c){var v=+o.budgets[c];if(v>0)budgets[c]=Math.round(v)});
   var goals=(Array.isArray(o.goals)?o.goals:[]).filter(function(g){return g&&g.name&&+g.target>0})
     .map(function(g,i){return {id:String(g.id||('g'+i+uid())),name:String(g.name).slice(0,40),target:Math.round(+g.target),saved:Math.max(0,Math.round(+g.saved||0)),due:/^\d{4}-\d{2}-\d{2}$/.test(g.due)?g.due:''}});
-  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals};
+  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,apiKey:(typeof o.apiKey==='string'&&!/^sk-ant-/.test(o.apiKey))?o.apiKey.slice(0,300):''};
 }
 var SEC='kasku.sec',ITER=310000,S=null,CK=null,curSalt=null,curIter=ITER,chain=Promise.resolve(),fails=0,lockMode='login';
 var TE=new TextEncoder(),TD=new TextDecoder();
@@ -331,50 +338,34 @@ async function seal(key,obj,salt,iter){
   var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,TE.encode(JSON.stringify(obj)));
   return {v:1,iter:iter,salt:b64(salt),iv:b64(iv),ct:b64(new Uint8Array(ct))};
 }
-function persist(){
-  if(!CK||!S)return;
-  var snap=JSON.parse(JSON.stringify(S)),key=CK,salt=curSalt,iter=curIter;
-  chain=chain.then(function(){return seal(key,snap,salt,iter)}).then(function(rec){localStorage.setItem(SEC,JSON.stringify(rec))}).catch(function(){toast('Data gagal disimpan di peramban ini')});
-}
-function showLock(mode){
-  lockMode=mode;var setup=mode==='setup';
-  $('#lockT').textContent=setup?'Buat kata sandi':'Masuk ke Kasku';
-  $('#lockP').textContent=setup?'Kata sandi ini mengenkripsi catatanmu di peramban ini. Jika lupa, data tidak bisa dipulihkan, jadi simpan cadangan JSON secara berkala.':'Masukkan kata sandi untuk membuka catatanmu.';
-  $('#lk-confirm-w').hidden=!setup;$('#lk-go').textContent=setup?'Buat dan masuk':'Masuk';
-  $('#lk-forgot').hidden=setup;$('#lk-pw').autocomplete=setup?'new-password':'current-password';
-  $('#lk-err').textContent='';$('#lk-pw').value='';$('#lk-pw2').value='';
+function persist(){if(!S)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Data gagal disimpan di peramban ini')}}
+function showLock(){
+  $('#lockT').textContent='Pindahkan data lama';
+  $('#lockP').textContent='Datamu masih terenkripsi dengan kata sandi lama. Masukkan kata sandi itu sekali saja untuk memindahkannya. Setelah itu Kasku tidak meminta kata sandi lagi.';
+  $('#lk-confirm-w').hidden=true;$('#lk-go').textContent='Pindahkan data';$('#lk-forgot').hidden=false;
+  $('#lk-pw').autocomplete='current-password';$('#lk-err').textContent='';$('#lk-pw').value='';
   setTimeout(function(){$('#lk-pw').focus()},50);
 }
+function unlock(){fails=0;$('#lk-pw').value='';document.body.classList.remove('locked');route()}
 function boot(){
-  if(!(window.crypto&&window.crypto.subtle)){$('#lockP').textContent='Peramban ini tidak mendukung enkripsi. Buka Kasku lewat alamat https.';$('#lk-go').disabled=true;$('#lk-pw').disabled=true;return}
   var rec=null;try{rec=localStorage.getItem(SEC)}catch(e){}
-  showLock(rec?'login':'setup');
-}
-var idleT;function bump(){clearTimeout(idleT);idleT=setTimeout(function(){location.reload()},10*60*1000)}
-function unlock(){
-  fails=0;$('#lk-pw').value='';$('#lk-pw2').value='';document.body.classList.remove('locked');
-  ['pointerdown','keydown','scroll'].forEach(function(ev){window.addEventListener(ev,bump,{passive:true})});
-  bump();route();
+  if(rec){
+    if(!(window.crypto&&window.crypto.subtle)){$('#lockP').textContent='Peramban ini tidak bisa membuka data lama. Buka lewat alamat https.';$('#lk-go').disabled=true;$('#lk-pw').disabled=true;return}
+    showLock();return;
+  }
+  var data=null;try{var lg=localStorage.getItem(KEY);if(lg)data=sanitize(JSON.parse(lg))}catch(e){}
+  S=data||seedData();unlock();
 }
 $('#fLock').addEventListener('submit',async function(e){
-  e.preventDefault();var pw=$('#lk-pw').value,err=$('#lk-err'),go=$('#lk-go');err.textContent='';
-  go.disabled=true;
+  e.preventDefault();var pw=$('#lk-pw').value,err=$('#lk-err'),go=$('#lk-go');err.textContent='';go.disabled=true;
   try{
-    if(lockMode==='setup'){
-      if(pw.length<8){err.textContent='Kata sandi minimal 8 karakter.';return}
-      if(pw!==$('#lk-pw2').value){err.textContent='Kedua kata sandi harus sama.';return}
-      var salt=crypto.getRandomValues(new Uint8Array(16)),key=await derive(pw,salt,ITER),data=null;
-      try{var lg=localStorage.getItem(KEY);if(lg)data=sanitize(JSON.parse(lg))}catch(x){}
-      CK=key;curSalt=salt;curIter=ITER;S=data||seedData();persist();await chain;
-      try{localStorage.removeItem(KEY)}catch(x){}
-    }else{
-      var rec=JSON.parse(localStorage.getItem(SEC)),salt2=unb64(rec.salt),key2=await derive(pw,salt2,rec.iter);
-      if(fails>0)await sleep(Math.min(fails,5)*1000);
-      try{
-        var plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},key2,unb64(rec.ct));
-        S=sanitize(JSON.parse(TD.decode(plain)));CK=key2;curSalt=salt2;curIter=rec.iter;
-      }catch(x){fails++;err.textContent='Kata sandi salah.';return}
-    }
+    var rec=JSON.parse(localStorage.getItem(SEC)),salt=unb64(rec.salt),key=await derive(pw,salt,rec.iter);
+    if(fails>0)await sleep(Math.min(fails,5)*1000);
+    try{
+      var plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},key,unb64(rec.ct));
+      S=sanitize(JSON.parse(TD.decode(plain)));
+    }catch(x){fails++;err.textContent='Kata sandi salah.';return}
+    persist();try{localStorage.removeItem(SEC)}catch(x){}
     unlock();
   }catch(x){err.textContent='Tidak bisa memproses. Muat ulang halaman lalu coba lagi.'}
   finally{go.disabled=false}
@@ -384,16 +375,8 @@ $('#lk-forgot').addEventListener('click',function(){
   var b=this;
   if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Klik lagi untuk menghapus semua data';clearTimeout(fgT);fgT=setTimeout(function(){b.classList.remove('armed');b.textContent='Lupa kata sandi?'},4000);return}
   try{localStorage.removeItem(SEC);localStorage.removeItem(KEY)}catch(x){}
-  b.classList.remove('armed');b.textContent='Lupa kata sandi?';fails=0;showLock('setup');
+  b.classList.remove('armed');b.textContent='Lupa kata sandi?';S=seedData();persist();unlock();
 });
-$('#fPw').addEventListener('submit',async function(e){
-  e.preventDefault();var a=$('#pw-new').value,er=$('#pw-err');
-  if(a.length<8){er.textContent='Kata sandi minimal 8 karakter.';return}
-  if(a!==$('#pw-new2').value){er.textContent='Kedua kata sandi harus sama.';return}
-  var salt=crypto.getRandomValues(new Uint8Array(16));CK=await derive(a,salt,ITER);curSalt=salt;curIter=ITER;persist();await chain;
-  $('#pw-new').value='';$('#pw-new2').value='';$('#dPw').close();toast('Kata sandi diganti');
-});
-
 var ui={view:'ringkasan',month:THIS_M,f:{type:'all',cat:'all',q:''}};
 var monthTx=function(m){return S.tx.filter(function(t){return t.date.slice(0,7)===m})};
 var tot=function(a,type){return a.filter(function(t){return t.type===type}).reduce(function(s,t){return s+t.amt},0)};
@@ -515,7 +498,7 @@ function vRingkasan(){
    +'<section class="card"><h3>Catatan bulan ini</h3>'+(ins.length?'<ul class="insights">'+ins.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>':'<p class="empty">Belum ada yang bisa dianalisis.</p>')+'</section>'
    +'<section><div class="page-h" style="margin:4px 0 8px"><h3 style="font-size:17px;font-weight:600">Transaksi terakhir</h3><a href="#transaksi" style="font-size:14px;color:var(--ink);font-weight:600">Lihat semua</a></div>'
    +(recent.length?'<ul class="txs">'+recent.map(txRow).join('')+'</ul>':'<div class="card empty">Belum ada transaksi.</div>')+'</section></div>';
-  return h;
+  return h+aiCard();
 }
 
 function filtered(){
@@ -588,7 +571,8 @@ function vData(){
    +'<div class="dg"><section class="card"><h3>Simpan cadangan</h3><p>Unduh semua transaksi, anggaran, dan target dalam satu berkas JSON, atau transaksi saja sebagai CSV. Berkas cadangan tidak dienkripsi, jadi simpan di tempat aman.</p><div class="row"><button type="button" class="btn primary" data-act="exportJson">Cadangan JSON</button><button type="button" class="btn" data-act="exportCsv">Transaksi CSV</button></div></section>'
    +'<section class="card"><h3>Pulihkan cadangan</h3><p>Pilih berkas JSON dari Kasku. Isi catatan saat ini akan diganti.</p><button type="button" class="btn" data-act="importPick">Pilih berkas</button></section>'
    +'<section class="card"><h3>Mulai dari nol</h3><p>Hapus semua transaksi, anggaran, dan target. Ekspor dulu kalau masih perlu.</p><button type="button" class="btn danger" data-act="resetAll">Hapus semua data</button></section>'
-   +'<section class="card"><h3>Kata sandi</h3><p>Catatanmu dienkripsi dengan kata sandi ini (AES-256) di peramban ini. Kata sandi tidak disimpan dan tidak bisa dipulihkan. Kasku terkunci otomatis setelah 10 menit tanpa aktivitas.</p><div class="row"><button type="button" class="btn" data-act="changePw">Ganti kata sandi</button><button type="button" class="btn" data-act="lock">Kunci sekarang</button></div></section></section></div>';
+   +'<section class="card"><h3>Kunci API Meta AI</h3><p>Untuk analisis AI dan scan nota memakai Meta AI. Buat kunci API di dev.meta.ai (Meta Model API), lalu tempel di sini. Kunci disimpan di peramban ini tanpa enkripsi dan hanya dikirim ke api.meta.ai. Pemakaian mengikuti harga dan batas akun API-mu, jadi periksa di dev.meta.ai dan jangan pakai di perangkat bersama.</p><p style="font-weight:600;color:var(--ink)">'+(S.apiKey?'Kunci tersimpan (berakhiran '+esc(S.apiKey.slice(-4))+')':'Belum ada kunci')+'</p><label class="sr" for="api-key">Kunci API</label><input type="password" id="api-key" autocomplete="off" placeholder="Tempel kunci API" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);margin-bottom:10px"><div class="row"><button type="button" class="btn primary" data-act="keySave">Simpan kunci</button>'+(S.apiKey?'<button type="button" class="btn danger" data-act="keyDel">Hapus kunci</button>':'')+'</div></section>'
+   +'<section class="card"><h3>Privasi</h3><p>Catatanmu tersimpan di peramban ini saja dan tidak dikirim ke mana pun, kecuali ke Meta AI saat kamu memakai analisis AI atau scan nota. Siapa pun yang memakai peramban ini bisa membukanya, dan berganti perangkat atau menghapus data situs akan mengosongkannya. Simpan cadangan JSON secara berkala.</p></section></section></div>';
 }
 
 var views={ringkasan:vRingkasan,transaksi:vTransaksi,anggaran:vAnggaran,target:vTarget,data:vData};
@@ -596,25 +580,125 @@ function render(){
   $('#mlabel').textContent=monthLabel(ui.month);
   $('#mnext').disabled=ui.month>=THIS_M;
   $('#mbar').hidden=(ui.view==='target'||ui.view==='data');
-  $('#fab').hidden=(ui.view==='target'||ui.view==='data');
+  $('#fab').hidden=(ui.view==='target'||ui.view==='data');syncScan();
   $$('#nav a').forEach(function(a){if(a.dataset.v===ui.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('#banner').innerHTML=S.sample?'<div class="banner"><span>Angka yang tampil adalah data contoh agar kamu bisa melihat cara kerjanya.</span><button type="button" data-act="clearSample">Hapus data contoh</button></div>':'';
   $('#view').innerHTML=views[ui.view]();
 }
 function route(){if(!S)return;var h=location.hash.slice(1);ui.view=VIEWS.indexOf(h)>=0?h:'ringkasan';render();window.scrollTo(0,0)}
 
+/* ---------- Meta AI lewat kunci API ---------- */
+function keyErr(c){return c==='bad_key'?'Kunci API ditolak. Periksa kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa di dev.meta.ai.':c==='network'?'Tidak bisa terhubung ke Meta AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung ke api.meta.ai.':null}
+function needKey(){toast('Tambahkan kunci API Meta AI dulu di tab Data');location.hash='#data'}
+function toJpegB64(file){return new Promise(function(res,rej){
+  var img=new Image(),url=URL.createObjectURL(file);
+  img.onload=function(){var s=Math.min(1,1568/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85).split(',')[1])};
+  img.onerror=function(){URL.revokeObjectURL(url);rej({code:'image_rejected'})};img.src=url;
+})}
+async function metaCall(prompt,opts){
+  opts=opts||{};if(!S||!S.apiKey)throw {code:'bad_key'};
+  var content=prompt;
+  if(opts.images){content=[{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+await toJpegB64(opts.images)}},{type:'text',text:prompt}]}
+  var res;
+  try{res=await fetch('https://api.meta.ai/v1/chat/completions',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','authorization':'Bearer '+S.apiKey},body:JSON.stringify({model:'muse-spark-1.2',max_completion_tokens:opts.max||4096,messages:[{role:'user',content:content}]})})}
+  catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
+  var j=null;try{j=await res.json()}catch(e){}
+  if(!res.ok){var msg=JSON.stringify((j&&(j.error||j.message))||'');throw {code:res.status===401||res.status===403?'bad_key':res.status===402||/credit|balance|quota|billing/i.test(msg)?'no_credit':res.status===429?'rate_limited':'upstream_error'}}
+  var ch=j&&j.choices&&j.choices[0],m=ch&&ch.message&&ch.message.content,text='';
+  if(typeof m==='string')text=m;else if(Array.isArray(m))text=m.map(function(x){return x&&x.text||''}).join('');
+  if(!text.trim())throw {code:'empty_completion'};
+  if(opts.onText)opts.onText({text:text,delta:text});
+  return {text:text,truncated:!!(ch&&ch.finish_reason==='length')};
+}
+async function metaJson(prompt,opts){
+  var r=await metaCall(prompt,Object.assign({max:4096},opts||{})),t=r.text,a=t.indexOf('{'),b=t.lastIndexOf('}');
+  try{return JSON.parse(t.slice(a,b+1))}catch(e){throw {code:'invalid_json',text:t}}
+}
+var metaAI=function(p,o){return metaCall(p,o)};metaAI.json=metaJson;
+
+/* ---------- analisis AI ---------- */
+var AI=null,aiCtl=null;
+var AI_RULES='Kamu analis keuangan pribadi yang jujur dan praktis. Jawab dalam bahasa Indonesia, singkat dan konkret. Jangan pakai simbol markdown (tanpa #, **, atau tabel); gunakan paragraf pendek dan baris yang diawali tanda "- ". Tulis uang sebagai Rupiah, contoh Rp25.000. Hanya pakai angka dari DATA, jangan mengarang. Sistem pemilik adalah kantong: tiap kategori punya alokasi, dan sisa = alokasi dikurangi terpakai. Untuk analisis umum, susun: kondisi bulan ini dalam 2 kalimat, 2 sampai 3 temuan (misalnya pola jajan kecil yang berulang, kantong yang menipis, laju belanja dibanding sisa hari), lalu 3 saran yang bisa langsung dilakukan. Ini bukan nasihat investasi atau hukum.';
+function aiCtx(){
+  var m=ui.month,mt=monthTx(m),inc=tot(mt,'in'),out=tot(mt,'out'),bc=byCat(mt);
+  var L=['Bulan: '+monthLabel(m)+' (tanggal hari ini '+TODAY+')','Pemasukan: '+inc,'Pengeluaran: '+out,'Selisih: '+(inc-out),'Kantong (alokasi | terpakai | sisa):'];
+  OUT.forEach(function(c){var b=S.budgets[c]||0,s=bc[c]||0;L.push('- '+c+': '+b+' | '+s+' | '+(b-s))});
+  if(m===THIS_M)L.push('Sisa hari bulan ini termasuk hari ini: '+(daysIn(m)-today.getDate()+1));
+  if(S.goals.length){L.push('Target tabungan:');S.goals.forEach(function(g){L.push('- '+g.name+': '+g.saved+' dari '+g.target+(g.due?', tenggat '+g.due:''))})}
+  var prev=[];for(var k=1;k<=3;k++){var pm=shiftMonth(m,-k),a=monthTx(pm);if(a.length)prev.push(monthLabel(pm)+': masuk '+tot(a,'in')+', keluar '+tot(a,'out'))}
+  if(prev.length)L.push('Bulan sebelumnya: '+prev.join('; '));
+  L.push('Transaksi bulan ini (tanggal|jenis|kategori|catatan|jumlah):');
+  mt.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).slice(0,150).forEach(function(t){L.push(t.date+'|'+(t.type==='in'?'masuk':'keluar')+'|'+t.cat+'|'+t.desc+'|'+t.amt)});
+  return L.join('\n');
+}
+function aiErr(c){var k=keyErr(c);if(k)return k;return c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai Meta AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':c==='refused'?'Meta AI tidak bisa menjawab pertanyaan itu. Coba ubah pertanyaannya.':'Analisis gagal. Coba lagi sebentar lagi.'}
+function aiCard(){
+  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, ringkasan dan transaksi bulan ini dikirim ke Meta AI lewat kunci API-mu untuk dianalisis. Tambahkan kuncinya di tab Data jika belum.</p>'
+   +'<div class="ai-row"><button type="button" class="btn gold" data-act="aiRun">Analisis '+esc(monthLabel(ui.month))+'</button></div>'
+   +'<div class="ai-row"><label class="sr" for="ai-q">Pertanyaan tentang keuanganmu</label><input id="ai-q" maxlength="200" autocomplete="off" placeholder="Tanya, misalnya: apakah jajanku terlalu boros?"><button type="button" class="btn" data-act="aiAsk">Tanya</button></div>'
+   +'<div id="ai-box" class="ai-out" aria-live="polite"></div><button type="button" class="btn sm" id="ai-stop" data-act="aiStop" hidden>Hentikan</button></section>';
+}
+async function aiRun(q){
+  if(!AI)return;
+  if(!S.apiKey){needKey();return}
+  var box=$('#ai-box'),stop=$('#ai-stop'),btns=$$('#ai [data-act="aiRun"],#ai [data-act="aiAsk"]');
+  if(!S.tx.length){box.textContent='Belum ada transaksi untuk dianalisis.';return}
+  aiCtl=new AbortController();box.textContent='Meta AI sedang menganalisis...';stop.hidden=false;btns.forEach(function(b){b.disabled=true});
+  var prompt=AI_RULES+'\n\nDATA (Rupiah, angka bulat):\n'+aiCtx()+'\n\n'+(q?'PERTANYAAN PENGGUNA: '+q:'TUGAS: Analisis keuangan bulan ini.');
+  try{
+    var r=await AI(prompt,{signal:aiCtl.signal,onText:function(u){box.textContent=u.text}});
+    if(r.truncated)box.append('\n\n(Jawaban terpotong. Coba pertanyaan yang lebih sempit.)');
+  }catch(e){
+    box.textContent=(e&&e.code==='cancelled')?((e.text)||'Dihentikan.'):((e&&e.text)||aiErr(e&&e.code));
+  }finally{stop.hidden=true;btns.forEach(function(b){b.disabled=false})}
+}
+var AI_IMG=false;
+function syncScan(){$('#scanbtn').hidden=!(AI_IMG&&ui.view!=='target'&&ui.view!=='data')}
+AI=metaAI;AI_IMG=true;syncScan();
+/* ---------- scan nota ---------- */
+var scanCtl=null,scanBusy=false,scanUrl=null;
+function scanErr(c){var k=keyErr(c);if(k)return k;return c==='invalid_json'||c==='empty_completion'?'Nota tidak terbaca. Coba foto yang lebih terang, lurus, dan dekat.':c==='image_rejected'?'Fotonya tidak bisa dipakai. Pilih foto JPG, PNG, atau WebP yang lain.':c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai Meta AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':'Scan gagal. Coba lagi sebentar lagi.'}
+async function scanReceipt(file){
+  if(!AI||!AI_IMG)return;
+  var d=$('#dScan'),st=$('#scan-st');
+  scanUrl=URL.createObjectURL(file);$('#scan-img').src=scanUrl;
+  st.textContent='Claude sedang membaca nota. Foto dikirim ke Meta AI lewat kunci API-mu dan tidak disimpan di Kasku.';$('#scan-x').textContent='Batal';
+  scanBusy=true;scanCtl=new AbortController();d.showModal();
+  var prompt='Baca foto nota atau struk belanja ini. Balas hanya dengan satu objek JSON: {"ok":true,"merchant":"nama toko","date":"YYYY-MM-DD atau null","total":bilangan bulat Rupiah,"category":"salah satu dari: '+OUT.join(' | ')+'","items":[{"name":"...","price":bilangan bulat}]}. total adalah jumlah akhir yang dibayar. Titik pada angka adalah pemisah ribuan, jadi 25.000 berarti 25000. Jika tahun tidak tertera, pakai tahun '+today.getFullYear()+'. Pilih category: makanan, minuman, jajan, dan kebutuhan harian = Hidup; skincare, salon, cukur = Selfcare; BBM atau SPBU = Bensin; listrik, internet, cicilan = Tagihan & cicilan; jika ragu pakai Hidup. items maksimal 8. Jika gambar bukan nota atau tidak terbaca, balas {"ok":false}. Jangan mengarang angka.';
+  try{
+    var r=await AI.json(prompt,{images:file,signal:scanCtl.signal});
+    var total=Math.round(+(r&&r.total));
+    if(!r||r.ok===false||!(total>0))throw {code:'invalid_json'};
+    var date=/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:TODAY;if(date>TODAY)date=TODAY;
+    var cat=OUT.indexOf(r.category)>=0?r.category:'Hidup';
+    var names=(Array.isArray(r.items)?r.items:[]).slice(0,3).map(function(i){return String(i&&i.name||'').trim()}).filter(Boolean).join(', ');
+    var desc=(String(r.merchant||'Nota').trim()+(names?' ('+names+')':'')).slice(0,60);
+    var dup=S.tx.some(function(t){return t.date===date&&t.amt===total&&t.type==='out'});
+    var hint='Dibaca dari nota. Periksa jumlah, tanggal, dan kategori sebelum menyimpan.'+(dup?' Sudah ada transaksi dengan tanggal dan jumlah yang sama, pastikan ini bukan catatan ganda.':'');
+    scanBusy=false;$('#dScan').close();
+    openTx(null,{type:'out',amt:total,date:date,cat:cat,desc:desc,hint:hint});
+  }catch(e){
+    if(e&&e.code==='cancelled'){scanBusy=false;if($('#dScan').open)$('#dScan').close();return}
+    scanBusy=false;st.textContent=scanErr(e&&e.code);$('#scan-x').textContent='Tutup';
+  }
+}
+$('#dScan').addEventListener('close',function(){if(scanBusy&&scanCtl)scanCtl.abort();$('#scan-img').removeAttribute('src');if(scanUrl){URL.revokeObjectURL(scanUrl);scanUrl=null}});
+$('#scan-in').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];e.target.value='';if(f)scanReceipt(f)});
+
 /* ---------- dialogs ---------- */
 var editing=null,editingGoal=null,depGoal=null;
 function fillCats(type,sel){var list=type==='in'?INC:OUT;$('#tx-cat').innerHTML=list.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('');if(sel&&list.indexOf(sel)>=0)$('#tx-cat').value=sel}
-function openTx(id){
+function openTx(id,pre){
   var t=id?S.tx.filter(function(x){return x.id===id})[0]:null;editing=t||null;
-  var type=t?t.type:'out';$('#tx-type-'+type).checked=true;fillCats(type,t&&t.cat);
-  $('#tx-amt').value=t?fmtNum(t.amt):'';
-  $('#tx-date').value=t?t.date:(ui.month===THIS_M?TODAY:ui.month+'-01');
-  $('#tx-desc').value=t?t.desc:'';$('#tx-err').textContent='';
-  $('#dTxT').textContent=t?'Ubah transaksi':'Catat transaksi';
+  var src=t||pre||null;
+  var type=src?src.type:'out';$('#tx-type-'+type).checked=true;fillCats(type,src&&src.cat);
+  $('#tx-amt').value=src?fmtNum(src.amt):'';
+  $('#tx-date').value=src?src.date:(ui.month===THIS_M?TODAY:ui.month+'-01');
+  $('#tx-desc').value=src?src.desc:'';$('#tx-err').textContent='';
+  var hint=$('#tx-hint');hint.hidden=!(pre&&!t);hint.textContent=(pre&&!t)?pre.hint:'';
+  $('#dTxT').textContent=t?'Ubah transaksi':(pre?'Periksa hasil scan':'Catat transaksi');
   var del=$('#tx-del');del.hidden=!t;del.classList.remove('armed');del.textContent='Hapus';
-  $('#dTx').showModal();if(!t)setTimeout(function(){$('#tx-amt').focus()},30);
+  $('#dTx').showModal();if(!t&&!pre)setTimeout(function(){$('#tx-amt').focus()},30);
 }
 function openGoal(id){
   var g=id?S.goals.filter(function(x){return x.id===id})[0]:null;editingGoal=g||null;
@@ -665,7 +749,7 @@ function csvCell(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')
 $('#imp').addEventListener('change',function(e){
   var f=e.target.files&&e.target.files[0];if(!f)return;
   var rd=new FileReader();
-  rd.onload=function(){try{S=sanitize(JSON.parse(rd.result));persist();ui.month=THIS_M;render();toast('Cadangan dipulihkan: '+S.tx.length+' transaksi')}catch(x){toast('Berkas tidak dikenali. Pilih cadangan JSON dari Kasku.')}};
+  rd.onload=function(){try{var keep=S.apiKey||'';S=sanitize(JSON.parse(rd.result));if(!S.apiKey)S.apiKey=keep;persist();ui.month=THIS_M;render();toast('Cadangan dipulihkan: '+S.tx.length+' transaksi')}catch(x){toast('Berkas tidak dikenali. Pilih cadangan JSON dari Kasku.')}};
   rd.readAsText(f);e.target.value='';
 });
 
@@ -691,21 +775,27 @@ var acts={
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Yakin hapus?';return}
     S.goals=S.goals.filter(function(g){return g.id!==editingGoal.id});persist();$('#dGoal').close();render();toast('Target dihapus');
   },
-  exportJson:function(){offer('kasku-cadangan-'+TODAY+'.json',JSON.stringify(S,null,2))},
+  exportJson:function(){var c=Object.assign({},S);delete c.apiKey;offer('kasku-cadangan-'+TODAY+'.json',JSON.stringify(c,null,2))},
   exportCsv:function(){
     var rows=['Tanggal,Jenis,Kategori,Catatan,Jumlah'].concat(S.tx.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).map(function(t){return [t.date,t.type==='in'?'Pemasukan':'Pengeluaran',t.cat,t.desc,t.amt].map(csvCell).join(',')}));
     offer('kasku-transaksi-'+TODAY+'.csv','\ufeff'+rows.join('\n'));
   },
-  lock:function(){location.reload()},
-  changePw:function(){$('#pw-err').textContent='';$('#dPw').showModal()},
+  scan:function(){if(!S.apiKey){needKey();return}$('#scan-in').click()},
+  scanX:function(){if(scanBusy&&scanCtl)scanCtl.abort();else $('#dScan').close()},
+  aiRun:function(){aiRun()},
+  aiAsk:function(){var i=$('#ai-q'),q=i.value.trim();if(!q){i.focus();return}aiRun(q)},
+  aiStop:function(){if(aiCtl)aiCtl.abort()},
+  keySave:function(){var v=$('#api-key').value.trim();if(v.length<20||/\s/.test(v)){toast('Kunci API tidak valid. Tempel kunci lengkap dari dev.meta.ai');return}S.apiKey=v;persist();render();toast('Kunci disimpan')},
+  keyDel:function(){S.apiKey='';persist();render();toast('Kunci dihapus')},
   importPick:function(){$('#imp').click()},
-  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[]};persist();render();toast('Data contoh dihapus')},
+  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],apiKey:S.apiKey||''};persist();render();toast('Data contoh dihapus')},
   resetAll:function(el){
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Klik lagi untuk menghapus';clearTimeout(armT);armT=setTimeout(function(){el.classList.remove('armed');el.textContent='Hapus semua data'},4000);return}
-    S={v:1,sample:false,tx:[],budgets:{},goals:[]};persist();render();toast('Semua data dihapus');
+    S={v:1,sample:false,tx:[],budgets:{},goals:[],apiKey:S.apiKey||''};persist();render();toast('Semua data dihapus');
   }
 };
 document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var f=acts[el.dataset.act];if(f)f(el,e)});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='ai-q'){e.preventDefault();acts.aiAsk()}});
 document.addEventListener('input',function(e){if(e.target.id==='q'){ui.f.q=e.target.value;$('#txlist').innerHTML=listHTML()}});
 document.addEventListener('change',function(e){
   var t=e.target;
