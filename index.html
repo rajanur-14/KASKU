@@ -144,6 +144,8 @@ main{max-width:1000px;margin:0 auto;padding:16px 16px 150px}
 .fab.fab2{bottom:134px;background:var(--navy);color:#fff}
 @media (min-width:880px){.fab.fab2{bottom:86px}}
 .scan-img{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--surface2);margin:12px 0}
+.fld{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);margin-bottom:10px}
+.l2{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:8px 0 4px}
 .ai-n{color:var(--muted);font-size:14px;margin:-6px 0 12px}
 .ai-row{display:flex;gap:8px;margin-bottom:10px}
 .ai-row input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2)}
@@ -313,7 +315,12 @@ var uid=function(){return 't'+Date.now().toString(36)+Math.random().toString(36)
 
 /* ---------- data ---------- */
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function seedData(){return {v:1,sample:false,tx:[],budgets:{},goals:[]}}
+function seedData(){return {v:1,sample:false,tx:[],budgets:{},goals:[],ai:cleanAI(null,'')}}
+function cleanAI(o,legacy){
+  var k=(o&&o.keys)||{},g=function(v){return typeof v==='string'&&!/^sk-ant-/.test(v)?v.slice(0,300):''};
+  var meta=g(k.meta)||g(legacy),prov=(o&&o.provider)||(g(legacy)?'meta':'gemini');
+  return {provider:prov==='meta'?'meta':'gemini',keys:{gemini:g(k.gemini),meta:meta},gmodel:(o&&typeof o.gmodel==='string'&&/^[\w.\-]{3,60}$/.test(o.gmodel))?o.gmodel:'gemini-3.8-flash'};
+}
 function sanitize(o){
   if(!o||!Array.isArray(o.tx))throw new Error('format');
   var tx=o.tx.filter(function(t){return t&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&(t.type==='in'||t.type==='out')&&isFinite(+t.amt)&&+t.amt>0})
@@ -322,7 +329,7 @@ function sanitize(o){
   if(o.budgets&&typeof o.budgets==='object')OUT.forEach(function(c){var v=+o.budgets[c];if(v>0)budgets[c]=Math.round(v)});
   var goals=(Array.isArray(o.goals)?o.goals:[]).filter(function(g){return g&&g.name&&+g.target>0})
     .map(function(g,i){return {id:String(g.id||('g'+i+uid())),name:String(g.name).slice(0,40),target:Math.round(+g.target),saved:Math.max(0,Math.round(+g.saved||0)),due:/^\d{4}-\d{2}-\d{2}$/.test(g.due)?g.due:''}});
-  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,apiKey:(typeof o.apiKey==='string'&&!/^sk-ant-/.test(o.apiKey))?o.apiKey.slice(0,300):''};
+  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,ai:cleanAI(o.ai,o.apiKey)};
 }
 var SEC='kasku.sec',ITER=310000,S=null,CK=null,curSalt=null,curIter=ITER,chain=Promise.resolve(),fails=0,lockMode='login';
 var TE=new TextEncoder(),TD=new TextDecoder();
@@ -566,13 +573,16 @@ function vTarget(){
 }
 
 function vData(){
+  var P=S.ai.provider,K=S.ai.keys[P]||'';
   return BUDSTYLE+'<div class="page-h"><div><h2>Data</h2><p>Kelola cadangan dan isi catatanmu.</p></div></div>'
    +'<style>.dg{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.dg .card p{color:var(--muted);font-size:14px;margin-bottom:12px}.dg .card h3{margin-bottom:6px}.row{display:flex;gap:8px;flex-wrap:wrap}</style>'
    +'<div class="dg"><section class="card"><h3>Simpan cadangan</h3><p>Unduh semua transaksi, anggaran, dan target dalam satu berkas JSON, atau transaksi saja sebagai CSV. Berkas cadangan tidak dienkripsi, jadi simpan di tempat aman.</p><div class="row"><button type="button" class="btn primary" data-act="exportJson">Cadangan JSON</button><button type="button" class="btn" data-act="exportCsv">Transaksi CSV</button></div></section>'
    +'<section class="card"><h3>Pulihkan cadangan</h3><p>Pilih berkas JSON dari Kasku. Isi catatan saat ini akan diganti.</p><button type="button" class="btn" data-act="importPick">Pilih berkas</button></section>'
    +'<section class="card"><h3>Mulai dari nol</h3><p>Hapus semua transaksi, anggaran, dan target. Ekspor dulu kalau masih perlu.</p><button type="button" class="btn danger" data-act="resetAll">Hapus semua data</button></section>'
-   +'<section class="card"><h3>Kunci API Meta AI</h3><p>Untuk analisis AI dan scan nota memakai Meta AI. Buat kunci API di dev.meta.ai (Meta Model API), lalu tempel di sini. Kunci disimpan di peramban ini tanpa enkripsi dan hanya dikirim ke api.meta.ai. Pemakaian mengikuti harga dan batas akun API-mu, jadi periksa di dev.meta.ai dan jangan pakai di perangkat bersama.</p><p style="font-weight:600;color:var(--ink)">'+(S.apiKey?'Kunci tersimpan (berakhiran '+esc(S.apiKey.slice(-4))+')':'Belum ada kunci')+'</p><label class="sr" for="api-key">Kunci API</label><input type="password" id="api-key" autocomplete="off" placeholder="Tempel kunci API" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);margin-bottom:10px"><div class="row"><button type="button" class="btn primary" data-act="keySave">Simpan kunci</button>'+(S.apiKey?'<button type="button" class="btn danger" data-act="keyDel">Hapus kunci</button>':'')+'</div></section>'
-   +'<section class="card"><h3>Privasi</h3><p>Catatanmu tersimpan di peramban ini saja dan tidak dikirim ke mana pun, kecuali ke Meta AI saat kamu memakai analisis AI atau scan nota. Siapa pun yang memakai peramban ini bisa membukanya, dan berganti perangkat atau menghapus data situs akan mengosongkannya. Simpan cadangan JSON secara berkala.</p></section></section></div>';
+   +'<section class="card"><h3>AI untuk analisis dan scan</h3><p>Pilih penyedia AI, lalu tempel kunci API-nya. Kunci disimpan di peramban ini tanpa enkripsi dan hanya dikirim ke penyedia yang dipilih. Jangan pakai di perangkat bersama.</p><label class="l2" for="ai-prov">Penyedia</label><select id="ai-prov" class="fld"><option value="gemini'+(P==='gemini'?'" selected>':'">')+'Google Gemini (ada tier gratis)</option><option value="meta'+(P==='meta'?'" selected>':'">')+'Meta AI (berbayar)</option></select>'
+   +(P==='gemini'?'<label class="l2" for="ai-model">Model</label><input id="ai-model" class="fld" autocomplete="off" value="'+esc(S.ai.gmodel)+'"><p>Buat kunci di aistudio.google.com. Di tier gratis, Google memakai isi yang dikirim untuk mengembangkan produknya dan peninjau manusia bisa membacanya. Batas harian kecil. Jika nama model sudah tidak berlaku, ganti di kolom Model.</p>':'<p>Buat kunci di dev.meta.ai (Meta Model API). Pemakaian berbayar, periksa harganya di sana.</p>')
+   +'<p style="font-weight:600;color:var(--ink)">'+(K?'Kunci tersimpan (berakhiran '+esc(K.slice(-4))+')':'Belum ada kunci')+'</p><label class="sr" for="api-key">Kunci API</label><input type="password" id="api-key" class="fld" autocomplete="off" placeholder="Tempel kunci API"><div class="row"><button type="button" class="btn primary" data-act="keySave">Simpan kunci</button>'+(K?'<button type="button" class="btn danger" data-act="keyDel">Hapus kunci</button>':'')+'</div></section>'
+   +'<section class="card"><h3>Privasi</h3><p>Catatanmu tersimpan di peramban ini saja dan tidak dikirim ke mana pun, kecuali ke penyedia AI pilihanmu saat kamu memakai analisis AI atau scan nota. Siapa pun yang memakai peramban ini bisa membukanya, dan berganti perangkat atau menghapus data situs akan mengosongkannya. Simpan cadangan JSON secara berkala.</p></section></section></div>';
 }
 
 var views={ringkasan:vRingkasan,transaksi:vTransaksi,anggaran:vAnggaran,target:vTarget,data:vData};
@@ -588,19 +598,19 @@ function render(){
 function route(){if(!S)return;var h=location.hash.slice(1);ui.view=VIEWS.indexOf(h)>=0?h:'ringkasan';render();window.scrollTo(0,0)}
 
 /* ---------- Meta AI lewat kunci API ---------- */
-function keyErr(c){return c==='bad_key'?'Kunci API ditolak. Periksa kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa di dev.meta.ai.':c==='network'?'Tidak bisa terhubung ke Meta AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung ke api.meta.ai.':null}
-function needKey(){toast('Tambahkan kunci API Meta AI dulu di tab Data');location.hash='#data'}
+function keyErr(c){return c==='bad_model'?'Nama model tidak ditemukan. Ubah nama model di tab Data.':c==='bad_key'?'Kunci API ditolak. Periksa penyedia dan kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa di dev.meta.ai.':c==='network'?'Tidak bisa terhubung ke layanan AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung dari halaman ini.':null}
+function needKey(){toast('Tambahkan kunci API AI dulu di tab Data');location.hash='#data'}
 function toJpegB64(file){return new Promise(function(res,rej){
   var img=new Image(),url=URL.createObjectURL(file);
   img.onload=function(){var s=Math.min(1,1568/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85).split(',')[1])};
   img.onerror=function(){URL.revokeObjectURL(url);rej({code:'image_rejected'})};img.src=url;
 })}
 async function metaCall(prompt,opts){
-  opts=opts||{};if(!S||!S.apiKey)throw {code:'bad_key'};
+  opts=opts||{};if(!curKey())throw {code:'bad_key'};
   var content=prompt;
   if(opts.images){content=[{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+await toJpegB64(opts.images)}},{type:'text',text:prompt}]}
   var res;
-  try{res=await fetch('https://api.meta.ai/v1/chat/completions',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','authorization':'Bearer '+S.apiKey},body:JSON.stringify({model:'muse-spark-1.2',max_completion_tokens:opts.max||4096,messages:[{role:'user',content:content}]})})}
+  try{res=await fetch('https://api.meta.ai/v1/chat/completions',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','authorization':'Bearer '+curKey()},body:JSON.stringify({model:'muse-spark-1.2',max_completion_tokens:opts.max||4096,messages:[{role:'user',content:content}]})})}
   catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
   var j=null;try{j=await res.json()}catch(e){}
   if(!res.ok){var msg=JSON.stringify((j&&(j.error||j.message))||'');throw {code:res.status===401||res.status===403?'bad_key':res.status===402||/credit|balance|quota|billing/i.test(msg)?'no_credit':res.status===429?'rate_limited':'upstream_error'}}
@@ -610,11 +620,30 @@ async function metaCall(prompt,opts){
   if(opts.onText)opts.onText({text:text,delta:text});
   return {text:text,truncated:!!(ch&&ch.finish_reason==='length')};
 }
+function curKey(){return (S&&S.ai&&S.ai.keys[S.ai.provider])||''}
+async function geminiCall(prompt,opts){
+  opts=opts||{};var key=curKey();if(!key)throw {code:'bad_key'};
+  var parts=[];
+  if(opts.images)parts.push({inline_data:{mime_type:'image/jpeg',data:await toJpegB64(opts.images)}});
+  parts.push({text:prompt});
+  var res;
+  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(S.ai.gmodel)+':generateContent',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{maxOutputTokens:opts.max||4096}})})}
+  catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
+  var j=null;try{j=await res.json()}catch(e){}
+  if(!res.ok){var msg=String((j&&j.error&&j.error.message)||'');
+    throw {code:/api key not valid|api_key_invalid/i.test(msg)||res.status===401||res.status===403?'bad_key':res.status===404?'bad_model':res.status===429||/quota|exhausted/i.test(msg)?'rate_limited':/billing|credit/i.test(msg)?'no_credit':'upstream_error'}}
+  if(j&&j.promptFeedback&&j.promptFeedback.blockReason)throw {code:'refused'};
+  var cand=j&&j.candidates&&j.candidates[0],text=((cand&&cand.content&&cand.content.parts)||[]).map(function(x){return x&&x.text||''}).join('');
+  if(!text.trim())throw {code:'empty_completion'};
+  if(opts.onText)opts.onText({text:text,delta:text});
+  return {text:text,truncated:!!(cand&&cand.finishReason==='MAX_TOKENS')};
+}
+function aiCall(prompt,opts){return S.ai.provider==='meta'?metaCall(prompt,opts):geminiCall(prompt,opts)}
 async function metaJson(prompt,opts){
-  var r=await metaCall(prompt,Object.assign({max:4096},opts||{})),t=r.text,a=t.indexOf('{'),b=t.lastIndexOf('}');
+  var r=await aiCall(prompt,Object.assign({max:4096},opts||{})),t=r.text,a=t.indexOf('{'),b=t.lastIndexOf('}');
   try{return JSON.parse(t.slice(a,b+1))}catch(e){throw {code:'invalid_json',text:t}}
 }
-var metaAI=function(p,o){return metaCall(p,o)};metaAI.json=metaJson;
+var metaAI=function(p,o){return aiCall(p,o)};metaAI.json=metaJson;
 
 /* ---------- analisis AI ---------- */
 var AI=null,aiCtl=null;
@@ -631,19 +660,19 @@ function aiCtx(){
   mt.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).slice(0,150).forEach(function(t){L.push(t.date+'|'+(t.type==='in'?'masuk':'keluar')+'|'+t.cat+'|'+t.desc+'|'+t.amt)});
   return L.join('\n');
 }
-function aiErr(c){var k=keyErr(c);if(k)return k;return c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai Meta AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':c==='refused'?'Meta AI tidak bisa menjawab pertanyaan itu. Coba ubah pertanyaannya.':'Analisis gagal. Coba lagi sebentar lagi.'}
+function aiErr(c){var k=keyErr(c);if(k)return k;return c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':c==='refused'?'AI tidak bisa menjawab pertanyaan itu. Coba ubah pertanyaannya.':'Analisis gagal. Coba lagi sebentar lagi.'}
 function aiCard(){
-  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, ringkasan dan transaksi bulan ini dikirim ke Meta AI lewat kunci API-mu untuk dianalisis. Tambahkan kuncinya di tab Data jika belum.</p>'
+  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, ringkasan dan transaksi bulan ini dikirim ke penyedia AI pilihanmu lewat kunci API-mu untuk dianalisis. Atur penyedia dan kuncinya di tab Data.</p>'
    +'<div class="ai-row"><button type="button" class="btn gold" data-act="aiRun">Analisis '+esc(monthLabel(ui.month))+'</button></div>'
    +'<div class="ai-row"><label class="sr" for="ai-q">Pertanyaan tentang keuanganmu</label><input id="ai-q" maxlength="200" autocomplete="off" placeholder="Tanya, misalnya: apakah jajanku terlalu boros?"><button type="button" class="btn" data-act="aiAsk">Tanya</button></div>'
    +'<div id="ai-box" class="ai-out" aria-live="polite"></div><button type="button" class="btn sm" id="ai-stop" data-act="aiStop" hidden>Hentikan</button></section>';
 }
 async function aiRun(q){
   if(!AI)return;
-  if(!S.apiKey){needKey();return}
+  if(!curKey()){needKey();return}
   var box=$('#ai-box'),stop=$('#ai-stop'),btns=$$('#ai [data-act="aiRun"],#ai [data-act="aiAsk"]');
   if(!S.tx.length){box.textContent='Belum ada transaksi untuk dianalisis.';return}
-  aiCtl=new AbortController();box.textContent='Meta AI sedang menganalisis...';stop.hidden=false;btns.forEach(function(b){b.disabled=true});
+  aiCtl=new AbortController();box.textContent='AI sedang menganalisis...';stop.hidden=false;btns.forEach(function(b){b.disabled=true});
   var prompt=AI_RULES+'\n\nDATA (Rupiah, angka bulat):\n'+aiCtx()+'\n\n'+(q?'PERTANYAAN PENGGUNA: '+q:'TUGAS: Analisis keuangan bulan ini.');
   try{
     var r=await AI(prompt,{signal:aiCtl.signal,onText:function(u){box.textContent=u.text}});
@@ -657,7 +686,7 @@ function syncScan(){$('#scanbtn').hidden=!(AI_IMG&&ui.view!=='target'&&ui.view!=
 AI=metaAI;AI_IMG=true;syncScan();
 /* ---------- scan nota ---------- */
 var scanCtl=null,scanBusy=false,scanUrl=null;
-function scanErr(c){var k=keyErr(c);if(k)return k;return c==='invalid_json'||c==='empty_completion'?'Nota tidak terbaca. Coba foto yang lebih terang, lurus, dan dekat.':c==='image_rejected'?'Fotonya tidak bisa dipakai. Pilih foto JPG, PNG, atau WebP yang lain.':c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai Meta AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':'Scan gagal. Coba lagi sebentar lagi.'}
+function scanErr(c){var k=keyErr(c);if(k)return k;return c==='invalid_json'||c==='empty_completion'?'Nota tidak terbaca. Coba foto yang lebih terang, lurus, dan dekat.':c==='image_rejected'?'Fotonya tidak bisa dipakai. Pilih foto JPG, PNG, atau WebP yang lain.':c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':'Scan gagal. Coba lagi sebentar lagi.'}
 async function scanReceipt(file){
   if(!AI||!AI_IMG)return;
   var d=$('#dScan'),st=$('#scan-st');
@@ -749,7 +778,7 @@ function csvCell(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')
 $('#imp').addEventListener('change',function(e){
   var f=e.target.files&&e.target.files[0];if(!f)return;
   var rd=new FileReader();
-  rd.onload=function(){try{var keep=S.apiKey||'';S=sanitize(JSON.parse(rd.result));if(!S.apiKey)S.apiKey=keep;persist();ui.month=THIS_M;render();toast('Cadangan dipulihkan: '+S.tx.length+' transaksi')}catch(x){toast('Berkas tidak dikenali. Pilih cadangan JSON dari Kasku.')}};
+  rd.onload=function(){try{var keep=S.ai;S=sanitize(JSON.parse(rd.result));S.ai=keep;persist();ui.month=THIS_M;render();toast('Cadangan dipulihkan: '+S.tx.length+' transaksi')}catch(x){toast('Berkas tidak dikenali. Pilih cadangan JSON dari Kasku.')}};
   rd.readAsText(f);e.target.value='';
 });
 
@@ -775,23 +804,23 @@ var acts={
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Yakin hapus?';return}
     S.goals=S.goals.filter(function(g){return g.id!==editingGoal.id});persist();$('#dGoal').close();render();toast('Target dihapus');
   },
-  exportJson:function(){var c=Object.assign({},S);delete c.apiKey;offer('kasku-cadangan-'+TODAY+'.json',JSON.stringify(c,null,2))},
+  exportJson:function(){var c=Object.assign({},S);delete c.ai;offer('kasku-cadangan-'+TODAY+'.json',JSON.stringify(c,null,2))},
   exportCsv:function(){
     var rows=['Tanggal,Jenis,Kategori,Catatan,Jumlah'].concat(S.tx.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).map(function(t){return [t.date,t.type==='in'?'Pemasukan':'Pengeluaran',t.cat,t.desc,t.amt].map(csvCell).join(',')}));
     offer('kasku-transaksi-'+TODAY+'.csv','\ufeff'+rows.join('\n'));
   },
-  scan:function(){if(!S.apiKey){needKey();return}$('#scan-in').click()},
+  scan:function(){if(!curKey()){needKey();return}$('#scan-in').click()},
   scanX:function(){if(scanBusy&&scanCtl)scanCtl.abort();else $('#dScan').close()},
   aiRun:function(){aiRun()},
   aiAsk:function(){var i=$('#ai-q'),q=i.value.trim();if(!q){i.focus();return}aiRun(q)},
   aiStop:function(){if(aiCtl)aiCtl.abort()},
-  keySave:function(){var v=$('#api-key').value.trim();if(v.length<20||/\s/.test(v)){toast('Kunci API tidak valid. Tempel kunci lengkap dari dev.meta.ai');return}S.apiKey=v;persist();render();toast('Kunci disimpan')},
-  keyDel:function(){S.apiKey='';persist();render();toast('Kunci dihapus')},
+  keySave:function(){var v=$('#api-key').value.trim();if(v.length<20||/\s/.test(v)){toast('Kunci API tidak valid. Tempel kunci lengkap dari penyedia AI');return}S.ai.keys[S.ai.provider]=v;persist();render();toast('Kunci disimpan')},
+  keyDel:function(){S.ai.keys[S.ai.provider]='';persist();render();toast('Kunci dihapus')},
   importPick:function(){$('#imp').click()},
-  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],apiKey:S.apiKey||''};persist();render();toast('Data contoh dihapus')},
+  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],ai:S.ai};persist();render();toast('Data contoh dihapus')},
   resetAll:function(el){
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Klik lagi untuk menghapus';clearTimeout(armT);armT=setTimeout(function(){el.classList.remove('armed');el.textContent='Hapus semua data'},4000);return}
-    S={v:1,sample:false,tx:[],budgets:{},goals:[],apiKey:S.apiKey||''};persist();render();toast('Semua data dihapus');
+    S={v:1,sample:false,tx:[],budgets:{},goals:[],ai:S.ai};persist();render();toast('Semua data dihapus');
   }
 };
 document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var f=acts[el.dataset.act];if(f)f(el,e)});
@@ -800,6 +829,8 @@ document.addEventListener('input',function(e){if(e.target.id==='q'){ui.f.q=e.tar
 document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='fcat'){ui.f.cat=t.value;$('#txlist').innerHTML=listHTML();return}
+  if(t.id==='ai-prov'){S.ai.provider=t.value==='meta'?'meta':'gemini';persist();render();return}
+  if(t.id==='ai-model'){var mv=t.value.trim();if(/^[\w.\-]{3,60}$/.test(mv)){S.ai.gmodel=mv;persist();toast('Model disimpan')}else toast('Nama model tidak valid');return}
   if(t.dataset&&t.dataset.bud){
     var n=parseNum(t.value),c=t.dataset.bud,i=+t.dataset.i;
     if(n)S.budgets[c]=n;else delete S.budgets[c];
