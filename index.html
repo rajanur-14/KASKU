@@ -546,9 +546,9 @@ function vRingkasan(){
   var bal=S.tx.reduce(function(s,t){return s+(t.type==='in'?t.amt:-t.amt)},0)+adjTotal();
   var pct=inc>0?Math.min(100,Math.round(out/inc*100)):(out>0?100:0);
   var sub=inc>0?'Terpakai '+Math.round(out/inc*100)+'% dari pemasukan bulan ini':(out>0?'Belum ada pemasukan tercatat bulan ini':'Belum ada transaksi bulan ini');
-  var h=TXSTYLE+'<section class="hero"><p class="hero-k">Selisih '+esc(monthLabel(ui.month))+'</p><p class="hero-n'+(net<0?' neg':'')+'">'+rp(net)+'</p>'
+  var h=TXSTYLE+'<section class="hero"><p class="hero-k">Total saldo semua dompet</p><p class="hero-n'+(bal<0?' neg':'')+'">'+rp(bal)+'</p>'
     +'<div class="hero-bar" role="img" aria-label="'+esc(sub)+'"><span style="width:'+pct+'%"></span></div><p class="hero-s">'+esc(sub)+'</p></section>'
-    +'<div class="tiles"><div class="tile in"><small>Pemasukan</small><b>'+rp(inc)+'</b></div><div class="tile out"><small>Pengeluaran</small><b>'+rp(out)+'</b></div><div class="tile"><small>Saldo total</small><b>'+rp(bal)+'</b></div></div>';
+    +'<div class="tiles" style="grid-template-columns:repeat(2,1fr)"><div class="tile in"><small>Pemasukan '+esc(monthShort(ui.month))+'</small><b>'+rp(inc)+'</b></div><div class="tile out"><small>Pengeluaran '+esc(monthShort(ui.month))+'</small><b>'+rp(out)+'</b></div></div>';
   if(!S.tx.length){return h+'<div class="card empty"><b>Mulai dengan satu catatan</b>Ketuk tombol Catat untuk memasukkan pemasukan atau pengeluaran pertamamu.</div>'}
   var jd='';
   if(ui.month===THIS_M&&S.budgets['Hidup']>0){var left=S.budgets['Hidup']-(byCat(mt)['Hidup']||0),dl=daysIn(THIS_M)-today.getDate()+1;
