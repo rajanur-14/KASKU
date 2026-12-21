@@ -350,7 +350,7 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
     <p id="un-rem" style="font-weight:600;margin-top:10px"></p>
     <p style="color:var(--muted);font-size:13px;margin-top:6px">Isi berapa yang ada di tiap dompet. Total uangmu tidak berubah, hanya tempatnya. Sisa yang tidak diisi tetap belum ditentukan.</p>
     <p class="err" id="un-err" role="alert"></p>
-    <footer><button type="submit" class="btn primary">Simpan</button></footer>
+    <footer><button type="button" class="btn danger" id="un-del" data-act="unDel">Hapus saldo ini</button><button type="submit" class="btn primary">Simpan</button></footer>
   </form>
 </dialog>
 
@@ -1266,7 +1266,12 @@ Object.assign(acts,{
   acctUn:function(){
     unBal=acctBalances().m[''];$('#un-for').textContent='Saldo belum ditentukan: '+rp(unBal);
     $('#un-list').innerHTML=S.accts.map(function(a,i){return '<label class="l" for="un-'+i+'">'+esc(a)+'</label><div class="ai-row" style="margin-bottom:0"><div class="money" style="flex:1"><span>Rp</span><input id="un-'+i+'" data-un="1" inputmode="text" autocomplete="off" placeholder="0"></div><button type="button" class="btn sm" data-act="unAll" data-i="'+i+'">Semua</button></div>'}).join('');
-    $('#un-err').textContent='';unRem();$('#dUn').showModal();
+    $('#un-err').textContent='';unRem();var ud=$('#un-del');ud.classList.remove('armed');ud.textContent='Hapus saldo ini';ud.hidden=!unBal;$('#dUn').showModal();
+  },
+  unDel:function(el){
+    if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Yakin? Total berkurang '+rp(unBal);return}
+    var x=acctBalances().x[''];if(x)S.adj['']=-x;else delete S.adj[''];
+    persist();$('#dUn').close();render();toast('Saldo belum ditentukan dihapus');
   },
   unAll:function(el){
     S.accts.forEach(function(a,i){$('#un-'+i).value=''});
