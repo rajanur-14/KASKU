@@ -398,8 +398,11 @@ function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.i
 function seedData(){return {v:1,sample:false,tx:[],budgets:{},goals:[],cats:cleanCats(null),accts:cleanAccts(null),adj:{},lastAcct:'',bills:[],rem:cleanRem(null),ai:cleanAI(null,'')}}
 function cleanAI(o,legacy){
   var k=(o&&o.keys)||{},g=function(v){return typeof v==='string'&&!/^sk-ant-/.test(v)?v.slice(0,300):''};
-  var meta=g(k.meta)||g(legacy),prov=(o&&o.provider)||(g(legacy)?'meta':'gemini');
-  return {provider:prov==='meta'?'meta':'gemini',keys:{gemini:g(k.gemini),meta:meta},gmodel:(o&&typeof o.gmodel==='string'&&/^[\w.\-]{3,60}$/.test(o.gmodel))?o.gmodel:'gemini-3.8-flash'};
+  var mid=function(v,d,re){return typeof v==='string'&&re.test(v)?v:d};
+  return {provider:(o&&o.provider==='groq')?'groq':'gemini',keys:{gemini:g(k.gemini),groq:g(k.groq)},
+    gmodel:mid(o&&o.gmodel,'gemini-3.8-flash',/^[\w.\-]{3,60}$/),
+    qmodel:mid(o&&o.qmodel,'openai/gpt-oss-120b',/^[\w.\-\/]{3,70}$/),
+    qvis:mid(o&&o.qvis,'qwen/qwen3.8-27b',/^[\w.\-\/]{3,70}$/)};
 }
 function cleanCats(a){
   var def=DEFCATS.map(function(d){return {n:d[0],c:d[1]}});
@@ -682,8 +685,8 @@ function vData(){
    +'<div class="dg"><section class="card"><h3>Simpan cadangan</h3><p>Unduh semua transaksi, anggaran, dan target dalam satu berkas JSON, atau transaksi saja sebagai CSV. Berkas cadangan tidak dienkripsi, jadi simpan di tempat aman.</p><div class="row"><button type="button" class="btn primary" data-act="exportJson">Cadangan JSON</button><button type="button" class="btn" data-act="exportCsv">Transaksi CSV</button></div></section>'
    +'<section class="card"><h3>Pulihkan cadangan</h3><p>Pilih berkas JSON dari Kasku. Isi catatan saat ini akan diganti.</p><button type="button" class="btn" data-act="importPick">Pilih berkas</button></section>'
    +'<section class="card"><h3>Mulai dari nol</h3><p>Hapus semua transaksi, anggaran, target, dan tagihan. Ekspor dulu kalau masih perlu.</p><button type="button" class="btn danger" data-act="resetAll">Hapus semua data</button></section>'
-   +'<section class="card"><h3>AI untuk analisis dan scan</h3><p>Pilih penyedia AI, lalu tempel kunci API-nya. Kunci disimpan di peramban ini tanpa enkripsi dan hanya dikirim ke penyedia yang dipilih. Jangan pakai di perangkat bersama.</p><label class="l2" for="ai-prov">Penyedia</label><select id="ai-prov" class="fld"><option value="gemini'+(P==='gemini'?'" selected>':'">')+'Google Gemini (ada tier gratis)</option><option value="meta'+(P==='meta'?'" selected>':'">')+'Meta AI (berbayar)</option></select>'
-   +(P==='gemini'?'<label class="l2" for="ai-model">Model</label><input id="ai-model" class="fld" autocomplete="off" value="'+esc(S.ai.gmodel)+'"><p>Buat kunci di aistudio.google.com. Di tier gratis, Google memakai isi yang dikirim untuk mengembangkan produknya dan peninjau manusia bisa membacanya. Batas harian kecil. Jika nama model sudah tidak berlaku, ganti di kolom Model.</p>':'<p>Buat kunci di dev.meta.ai (Meta Model API). Pemakaian berbayar, periksa harganya di sana.</p>')
+   +'<section class="card"><h3>AI untuk analisis dan scan</h3><p>Pilih penyedia AI, lalu tempel kunci API-nya. Kunci disimpan di peramban ini tanpa enkripsi dan hanya dikirim ke penyedia yang dipilih. Jangan pakai di perangkat bersama.</p><label class="l2" for="ai-prov">Penyedia</label><select id="ai-prov" class="fld"><option value="gemini'+(P==='gemini'?'" selected>':'">')+'Google Gemini (ada tier gratis)</option><option value="groq'+(P==='groq'?'" selected>':'">')+'Groq (ada tier gratis)</option></select>'
+   +(P==='gemini'?'<label class="l2" for="ai-model">Model</label><input id="ai-model" class="fld" autocomplete="off" value="'+esc(S.ai.gmodel)+'"><p>Buat kunci di aistudio.google.com. Di tier gratis, Google memakai isi yang dikirim untuk mengembangkan produknya dan peninjau manusia bisa membacanya. Batas harian kecil. Jika nama model sudah tidak berlaku, ganti di kolom Model.</p>':'<label class="l2" for="ai-qmodel">Model analisis</label><input id="ai-qmodel" class="fld" autocomplete="off" value="'+esc(S.ai.qmodel)+'"><label class="l2" for="ai-qvis">Model untuk scan nota (harus bisa membaca gambar)</label><input id="ai-qvis" class="fld" autocomplete="off" value="'+esc(S.ai.qvis)+'"><p>Buat kunci di console.groq.com/keys. Tier gratis punya batas permintaan dan token yang kecil, dan kebijakan datanya ada di situs Groq. Jika nama model sudah tidak berlaku, ganti di kolom model.</p>')
    +'<p style="font-weight:600;color:var(--ink)">'+(K?'Kunci tersimpan (berakhiran '+esc(K.slice(-4))+')':'Belum ada kunci')+'</p><label class="sr" for="api-key">Kunci API</label><input type="password" id="api-key" class="fld" autocomplete="off" placeholder="Tempel kunci API"><div class="row"><button type="button" class="btn primary" data-act="keySave">Simpan kunci</button>'+(K?'<button type="button" class="btn danger" data-act="keyDel">Hapus kunci</button>':'')+'</div></section>'
    +'<section class="card"><h3>Privasi</h3><p>Catatanmu tersimpan di peramban ini saja dan tidak dikirim ke mana pun, kecuali ke penyedia AI pilihanmu saat kamu memakai analisis AI atau scan nota. Siapa pun yang memakai peramban ini bisa membukanya, dan berganti perangkat atau menghapus data situs akan mengosongkannya. Simpan cadangan JSON secara berkala.</p></section></section></div>';
 }
@@ -700,28 +703,41 @@ function render(){
 }
 function route(){if(!S)return;var h=location.hash.slice(1);ui.view=VIEWS.indexOf(h)>=0?h:'ringkasan';render();window.scrollTo(0,0)}
 
-/* ---------- Meta AI lewat kunci API ---------- */
+/* ---------- AI lewat kunci API (Gemini atau Groq) ---------- */
 function errDetail(e){return e&&e.detail?'\n\nRincian dari layanan: '+e.detail:''}
-function provName(){return S&&S.ai&&S.ai.provider==='meta'?'Meta AI':'Gemini'}
-function keyErr(c){return c==='overloaded'?'Layanan AI sedang sibuk. Coba lagi sebentar lagi.':c==='bad_model'?'Nama model tidak ditemukan. Ubah nama model di tab Data.':c==='bad_key'?'Kunci API ditolak. Periksa penyedia dan kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa di dev.meta.ai.':c==='network'?'Tidak bisa terhubung ke layanan AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung dari halaman ini.':null}
+function provName(){return S&&S.ai&&S.ai.provider==='groq'?'Groq':'Gemini'}
+function keyErr(c){return c==='overloaded'?'Layanan AI sedang sibuk. Coba lagi sebentar lagi.':c==='too_large'?'Permintaan terlalu besar untuk batas token akun ini. Coba bulan dengan transaksi lebih sedikit, atau pakai Gemini.':c==='no_vision'?'Model ini tidak bisa membaca gambar. Ganti model untuk scan nota di tab Data.':c==='bad_model'?'Nama model tidak ditemukan atau sudah dihentikan. Ubah nama model di tab Data.':c==='bad_key'?'Kunci API ditolak. Periksa penyedia dan kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa akun API di penyedia AI.':c==='network'?'Tidak bisa terhubung ke layanan AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung dari halaman ini.':null}
 function needKey(){toast('Tambahkan kunci API AI dulu di tab Data');location.hash='#data'}
 function toJpegB64(file){return new Promise(function(res,rej){
   var img=new Image(),url=URL.createObjectURL(file);
   img.onload=function(){var s=Math.min(1,1568/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85).split(',')[1])};
   img.onerror=function(){URL.revokeObjectURL(url);rej({code:'image_rejected'})};img.src=url;
 })}
-async function metaCall(prompt,opts){
-  opts=opts||{};if(!curKey())throw {code:'bad_key'};
-  var content=prompt;
-  if(opts.images){content=[{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+await toJpegB64(opts.images)}},{type:'text',text:prompt}]}
-  var res;
-  try{res=await fetch('https://api.meta.ai/v1/chat/completions',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','authorization':'Bearer '+curKey()},body:JSON.stringify({model:'muse-spark-1.2',max_completion_tokens:opts.max||4096,messages:[{role:'user',content:content}]})})}
-  catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
-  var j=null;try{j=await res.json()}catch(e){}
-  if(!res.ok){var msg=JSON.stringify((j&&(j.error||j.message))||'');throw {code:res.status===401||res.status===403?'bad_key':res.status===402||/credit|balance|quota|billing/i.test(msg)?'no_credit':res.status===429?'rate_limited':res.status>=500?'overloaded':'upstream_error',detail:msg.replace(/"/g,'').slice(0,180),status:res.status}}
+async function groqCall(prompt,opts){
+  opts=opts||{};var key=curKey();if(!key)throw {code:'bad_key'};
+  var model=opts.images?S.ai.qvis:S.ai.qmodel,content=prompt;
+  if(opts.images)content=[{type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+await toJpegB64(opts.images)}}];
+  var body={model:model,max_completion_tokens:Math.min(Math.max(opts.max||0,2048),3000),messages:[{role:'user',content:content}]};
+  /* model penalar: sembunyikan proses berpikir agar tidak ikut tampil */
+  if(/gpt-oss/.test(model))body.reasoning_effort='low';
+  else if(/qwen/.test(model))body.reasoning_format='hidden';
+  var res,j,msg;
+  for(var attempt=0;attempt<2;attempt++){
+    try{res=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','authorization':'Bearer '+key},body:JSON.stringify(body)})}
+    catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
+    j=null;try{j=await res.json()}catch(e){}
+    msg=String((j&&j.error&&j.error.message)||'');
+    if(!res.ok&&res.status===400&&(body.reasoning_effort||body.reasoning_format)&&/reasoning/i.test(msg)){delete body.reasoning_effort;delete body.reasoning_format;continue}
+    break;
+  }
+  if(!res.ok){
+    var code=res.status===401||res.status===403?'bad_key':res.status===413||/request too large|reduce your message/i.test(msg)?'too_large':res.status===429?'rate_limited':res.status===404||/model_not_found|decommission|does not exist|not found/i.test(msg)?'bad_model':res.status===400&&/image|vision|multimodal/i.test(msg)?'no_vision':res.status>=500?'overloaded':'upstream_error';
+    throw {code:code,detail:msg.replace(/gsk_[\w-]+/g,'[kunci]').slice(0,180),status:res.status};
+  }
   var ch=j&&j.choices&&j.choices[0],m=ch&&ch.message&&ch.message.content,text='';
   if(typeof m==='string')text=m;else if(Array.isArray(m))text=m.map(function(x){return x&&x.text||''}).join('');
-  if(!text.trim())throw {code:'empty_completion'};
+  text=text.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/^[\s\S]*<\/think>/,'').trim();
+  if(!text)throw {code:'empty_completion',detail:ch&&ch.finish_reason?'finish_reason: '+ch.finish_reason:''};
   if(opts.onText)opts.onText({text:text,delta:text});
   return {text:text,truncated:!!(ch&&ch.finish_reason==='length')};
 }
@@ -754,7 +770,7 @@ async function geminiCall(prompt,opts){
   if(opts.onText)opts.onText({text:text,delta:text});
   return {text:text,truncated:!!(cand&&cand.finishReason==='MAX_TOKENS')};
 }
-function aiCall(prompt,opts){return S.ai.provider==='meta'?metaCall(prompt,opts):geminiCall(prompt,opts)}
+function aiCall(prompt,opts){return S.ai.provider==='groq'?groqCall(prompt,opts):geminiCall(prompt,opts)}
 async function metaJson(prompt,opts){
   var r=await aiCall(prompt,Object.assign({max:4096},opts||{})),t=r.text,a=t.indexOf('{'),b=t.lastIndexOf('}');
   try{return JSON.parse(t.slice(a,b+1))}catch(e){throw {code:'invalid_json',text:t}}
@@ -946,7 +962,8 @@ document.addEventListener('input',function(e){if(e.target.id==='q'){ui.f.q=e.tar
 document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='fcat'){ui.f.cat=t.value;$('#txlist').innerHTML=listHTML();return}
-  if(t.id==='ai-prov'){S.ai.provider=t.value==='meta'?'meta':'gemini';persist();render();return}
+  if(t.id==='ai-prov'){S.ai.provider=t.value==='groq'?'groq':'gemini';persist();render();return}
+  if(t.id==='ai-qmodel'||t.id==='ai-qvis'){var qv=t.value.trim(),qk=t.id==='ai-qmodel'?'qmodel':'qvis';if(/^[\w.\-\/]{3,70}$/.test(qv)){S.ai[qk]=qv;persist();toast('Model disimpan')}else toast('Nama model tidak valid');return}
   if(t.id==='ai-model'){var mv=t.value.trim();if(/^[\w.\-]{3,60}$/.test(mv)){S.ai.gmodel=mv;persist();toast('Model disimpan')}else toast('Nama model tidak valid');return}
   if(t.dataset&&t.dataset.bud){
     var n=parseNum(t.value),c=t.dataset.bud,i=+t.dataset.i;
