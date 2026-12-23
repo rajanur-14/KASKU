@@ -198,7 +198,7 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
 <dialog id="dScan" aria-labelledby="dScanT">
   <h2 id="dScanT">Scan nota</h2>
   <img id="scan-img" class="scan-img" alt="Foto nota yang sedang dibaca">
-  <p id="scan-st" role="status" style="font-weight:600"></p>
+  <p id="scan-st" role="status" style="font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere"></p>
   <footer><button type="button" class="btn" id="scan-x" data-act="scanX">Batal</button></footer>
 </dialog>
 
@@ -701,7 +701,9 @@ function render(){
 function route(){if(!S)return;var h=location.hash.slice(1);ui.view=VIEWS.indexOf(h)>=0?h:'ringkasan';render();window.scrollTo(0,0)}
 
 /* ---------- Meta AI lewat kunci API ---------- */
-function keyErr(c){return c==='bad_model'?'Nama model tidak ditemukan. Ubah nama model di tab Data.':c==='bad_key'?'Kunci API ditolak. Periksa penyedia dan kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa di dev.meta.ai.':c==='network'?'Tidak bisa terhubung ke layanan AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung dari halaman ini.':null}
+function errDetail(e){return e&&e.detail?'\n\nRincian dari layanan: '+e.detail:''}
+function provName(){return S&&S.ai&&S.ai.provider==='meta'?'Meta AI':'Gemini'}
+function keyErr(c){return c==='overloaded'?'Layanan AI sedang sibuk. Coba lagi sebentar lagi.':c==='bad_model'?'Nama model tidak ditemukan. Ubah nama model di tab Data.':c==='bad_key'?'Kunci API ditolak. Periksa penyedia dan kuncinya di tab Data.':c==='no_credit'?'Saldo atau kuota akun API habis. Periksa di dev.meta.ai.':c==='network'?'Tidak bisa terhubung ke layanan AI. Periksa koneksi internet. Jika koneksi normal, peramban mungkin memblokir akses langsung dari halaman ini.':null}
 function needKey(){toast('Tambahkan kunci API AI dulu di tab Data');location.hash='#data'}
 function toJpegB64(file){return new Promise(function(res,rej){
   var img=new Image(),url=URL.createObjectURL(file);
@@ -716,7 +718,7 @@ async function metaCall(prompt,opts){
   try{res=await fetch('https://api.meta.ai/v1/chat/completions',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','authorization':'Bearer '+curKey()},body:JSON.stringify({model:'muse-spark-1.2',max_completion_tokens:opts.max||4096,messages:[{role:'user',content:content}]})})}
   catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
   var j=null;try{j=await res.json()}catch(e){}
-  if(!res.ok){var msg=JSON.stringify((j&&(j.error||j.message))||'');throw {code:res.status===401||res.status===403?'bad_key':res.status===402||/credit|balance|quota|billing/i.test(msg)?'no_credit':res.status===429?'rate_limited':'upstream_error'}}
+  if(!res.ok){var msg=JSON.stringify((j&&(j.error||j.message))||'');throw {code:res.status===401||res.status===403?'bad_key':res.status===402||/credit|balance|quota|billing/i.test(msg)?'no_credit':res.status===429?'rate_limited':res.status>=500?'overloaded':'upstream_error',detail:msg.replace(/"/g,'').slice(0,180),status:res.status}}
   var ch=j&&j.choices&&j.choices[0],m=ch&&ch.message&&ch.message.content,text='';
   if(typeof m==='string')text=m;else if(Array.isArray(m))text=m.map(function(x){return x&&x.text||''}).join('');
   if(!text.trim())throw {code:'empty_completion'};
@@ -729,15 +731,26 @@ async function geminiCall(prompt,opts){
   var parts=[];
   if(opts.images)parts.push({inline_data:{mime_type:'image/jpeg',data:await toJpegB64(opts.images)}});
   parts.push({text:prompt});
-  var res;
-  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(S.ai.gmodel)+':generateContent',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{maxOutputTokens:opts.max||4096}})})}
-  catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
-  var j=null;try{j=await res.json()}catch(e){}
-  if(!res.ok){var msg=String((j&&j.error&&j.error.message)||'');
-    throw {code:/api key not valid|api_key_invalid/i.test(msg)||res.status===401||res.status===403?'bad_key':res.status===404?'bad_model':res.status===429||/quota|exhausted/i.test(msg)?'rate_limited':/billing|credit/i.test(msg)?'no_credit':'upstream_error'}}
+  var model=S.ai.gmodel,gc={maxOutputTokens:Math.max(opts.max||0,8192)};
+  /* model Gemini 3 dan 2.5 Flash memakai token "berpikir" yang ikut memakan batas keluaran, jadi dibatasi */
+  if(/^gemini-3/.test(model))gc.thinkingConfig={thinkingLevel:'low'};
+  else if(/^gemini-2\.5-flash/.test(model))gc.thinkingConfig={thinkingBudget:0};
+  var body={contents:[{role:'user',parts:parts}],generationConfig:gc},res,j,msg;
+  for(var attempt=0;attempt<2;attempt++){
+    try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
+    catch(e){throw {code:(e&&e.name==='AbortError')?'cancelled':'network'}}
+    j=null;try{j=await res.json()}catch(e){}
+    msg=String((j&&j.error&&j.error.message)||'');
+    if(!res.ok&&res.status===400&&gc.thinkingConfig&&/think/i.test(msg)){delete gc.thinkingConfig;continue}
+    break;
+  }
+  if(!res.ok){
+    var code=/api key not valid|api_key_invalid/i.test(msg)||res.status===401||res.status===403?'bad_key':res.status===404?'bad_model':res.status===429||/quota|exhausted/i.test(msg)?'rate_limited':/billing|credit/i.test(msg)?'no_credit':res.status===500||res.status===503||res.status===504?'overloaded':'upstream_error';
+    throw {code:code,detail:msg.replace(/AIza[\w-]+/g,'[kunci]').slice(0,180),status:res.status};
+  }
   if(j&&j.promptFeedback&&j.promptFeedback.blockReason)throw {code:'refused'};
-  var cand=j&&j.candidates&&j.candidates[0],text=((cand&&cand.content&&cand.content.parts)||[]).map(function(x){return x&&x.text||''}).join('');
-  if(!text.trim())throw {code:'empty_completion'};
+  var cand=j&&j.candidates&&j.candidates[0],text=((cand&&cand.content&&cand.content.parts)||[]).filter(function(x){return x&&!x.thought}).map(function(x){return x.text||''}).join('');
+  if(!text.trim())throw {code:(cand&&cand.finishReason==='SAFETY')?'refused':'empty_completion',detail:cand&&cand.finishReason?'finishReason: '+cand.finishReason:''};
   if(opts.onText)opts.onText({text:text,delta:text});
   return {text:text,truncated:!!(cand&&cand.finishReason==='MAX_TOKENS')};
 }
@@ -781,7 +794,7 @@ async function aiRun(q){
     var r=await AI(prompt,{signal:aiCtl.signal,onText:function(u){box.textContent=u.text}});
     if(r.truncated)box.append('\n\n(Jawaban terpotong. Coba pertanyaan yang lebih sempit.)');
   }catch(e){
-    box.textContent=(e&&e.code==='cancelled')?((e.text)||'Dihentikan.'):((e&&e.text)||aiErr(e&&e.code));
+    box.textContent=(e&&e.code==='cancelled')?((e.text)||'Dihentikan.'):((e&&e.text)||(aiErr(e&&e.code)+errDetail(e)));
   }finally{stop.hidden=true;btns.forEach(function(b){b.disabled=false})}
 }
 var AI_IMG=false;
@@ -794,7 +807,7 @@ async function scanReceipt(file){
   if(!AI||!AI_IMG)return;
   var d=$('#dScan'),st=$('#scan-st');
   scanUrl=URL.createObjectURL(file);$('#scan-img').src=scanUrl;
-  st.textContent='Claude sedang membaca nota. Foto dikirim ke Meta AI lewat kunci API-mu dan tidak disimpan di Kasku.';$('#scan-x').textContent='Batal';
+  st.textContent='AI sedang membaca nota. Foto dikirim ke '+provName()+' lewat kunci API-mu dan tidak disimpan di Kasku.';$('#scan-x').textContent='Batal';
   scanBusy=true;scanCtl=new AbortController();d.showModal();
   var prompt='Baca foto nota atau struk belanja ini. Balas hanya dengan satu objek JSON: {"ok":true,"merchant":"nama toko","date":"YYYY-MM-DD atau null","total":bilangan bulat Rupiah,"category":"salah satu dari: '+OUT.join(' | ')+'","items":[{"name":"...","price":bilangan bulat}]}. total adalah jumlah akhir yang dibayar. Titik pada angka adalah pemisah ribuan, jadi 25.000 berarti 25000. Jika tahun tidak tertera, pakai tahun '+today.getFullYear()+'. Pilih category: makanan, minuman, jajan, dan kebutuhan harian = Hidup; skincare, salon, cukur = Selfcare; BBM atau SPBU = Bensin; listrik, internet, cicilan = Tagihan & cicilan; jika ragu pakai Hidup. items maksimal 8. Jika gambar bukan nota atau tidak terbaca, balas {"ok":false}. Jangan mengarang angka.';
   try{
@@ -811,7 +824,7 @@ async function scanReceipt(file){
     openTx(null,{type:'out',amt:total,date:date,cat:cat,desc:desc,hint:hint});
   }catch(e){
     if(e&&e.code==='cancelled'){scanBusy=false;if($('#dScan').open)$('#dScan').close();return}
-    scanBusy=false;st.textContent=scanErr(e&&e.code);$('#scan-x').textContent='Tutup';
+    scanBusy=false;st.textContent=scanErr(e&&e.code)+errDetail(e);$('#scan-x').textContent='Tutup';
   }
 }
 $('#dScan').addEventListener('close',function(){if(scanBusy&&scanCtl)scanCtl.abort();$('#scan-img').removeAttribute('src');if(scanUrl){URL.revokeObjectURL(scanUrl);scanUrl=null}});
