@@ -315,7 +315,7 @@ dialog footer .btn.primary{margin-left:auto;min-width:120px}
     <p id="ac-for" style="color:var(--muted);font-size:14px"></p>
     <label class="l" for="ac-amt">Jumlah uang di dompet ini sekarang</label>
     <div class="money"><span>Rp</span><input id="ac-amt" inputmode="text" autocomplete="off" placeholder="0"></div>
-    <p style="color:var(--muted);font-size:13px;margin-top:8px">Selisih dari catatan transaksi disimpan sebagai penyesuaian saldo. Tidak dihitung sebagai pemasukan atau pengeluaran. Awali dengan tanda minus kalau saldonya negatif.</p>
+    <p style="color:var(--muted);font-size:13px;margin-top:8px">Kalau jumlahnya lebih besar dari saldo sekarang, selisihnya otomatis dicatat sebagai pemasukan hari ini (Lainnya). Kalau lebih kecil, dicatat sebagai pengeluaran hari ini (kantong Hidup). Awali dengan tanda minus kalau saldonya negatif.</p>
     <p class="err" id="ac-err" role="alert"></p>
     <footer><button type="submit" class="btn primary">Simpan</button></footer>
   </form>
@@ -396,7 +396,7 @@ var uid=function(){return 't'+Date.now().toString(36)+Math.random().toString(36)
 
 /* ---------- data ---------- */
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function seedData(){return {v:1,sample:false,tx:[],budgets:{},goals:[],cats:cleanCats(null),accts:cleanAccts(null),hacc:[],adj:{},lastAcct:'',bills:[],rem:cleanRem(null),ai:cleanAI(null,'')}}
+function seedData(){return {v:1,fv:2,sample:false,tx:[],budgets:{},goals:[],cats:cleanCats(null),accts:cleanAccts(null),hacc:[],adj:{},lastAcct:'',bills:[],rem:cleanRem(null),ai:cleanAI(null,'')}}
 function cleanAI(o,legacy){
   var k=(o&&o.keys)||{},g=function(v){return typeof v==='string'&&!/^sk-ant-/.test(v)?v.slice(0,300):''};
   var mid=function(v,d,re){return typeof v==='string'&&re.test(v)?v:d};
@@ -436,7 +436,15 @@ function sanitize(o){
   if(o.budgets&&typeof o.budgets==='object')cats.forEach(function(k){var c=k.n,v=+o.budgets[c];if(v>0)budgets[c]=Math.round(v)});
   var goals=(Array.isArray(o.goals)?o.goals:[]).filter(function(g){return g&&g.name&&+g.target>0})
     .map(function(g,i){return {id:String(g.id||('g'+i+uid())),name:String(g.name).slice(0,40),target:Math.round(+g.target),saved:Math.max(0,Math.round(+g.saved||0)),due:/^\d{4}-\d{2}-\d{2}$/.test(g.due)?g.due:''}});
-  return {v:1,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,cats:cats,accts:accts,hacc:(Array.isArray(o.hacc)?o.hacc:[]).filter(function(a,i,r){return accts.indexOf(a)>=0&&r.indexOf(a)===i}),adj:cleanAdj(o.adj,accts),lastAcct:accts.indexOf(o.lastAcct)>=0?o.lastAcct:'',bills:cleanBills(o.bills),rem:cleanRem(o.rem),ai:cleanAI(o.ai,o.apiKey)};
+  var R={v:1,fv:2,sample:!!o.sample,tx:tx,budgets:budgets,goals:goals,cats:cats,accts:accts,hacc:(Array.isArray(o.hacc)?o.hacc:[]).filter(function(a,i,r){return accts.indexOf(a)>=0&&r.indexOf(a)===i}),adj:cleanAdj(o.adj,accts),lastAcct:accts.indexOf(o.lastAcct)>=0?o.lastAcct:'',bills:cleanBills(o.bills),rem:cleanRem(o.rem),ai:cleanAI(o.ai,o.apiKey)};
+  /* data lama: penyesuaian saldo dijadikan transaksi pemasukan/pengeluaran */
+  if(!(o.fv>=2)){
+    var d0=R.tx.reduce(function(m,t){return !m||t.date<m?t.date:m},''),dd=d0||ymd(new Date());
+    Object.keys(R.adj).forEach(function(k){var v=R.adj[k];if(!v)return;
+      R.tx.push({id:'m'+uid(),date:dd,type:v>0?'in':'out',cat:v>0?'Lainnya':'Hidup',desc:(k?'Penyesuaian saldo '+k:'Penyesuaian saldo awal').slice(0,60),amt:Math.abs(v),acct:k})});
+    R.adj={};
+  }
+  return R;
 }
 var SEC='kasku.sec',ITER=310000,S=null,CK=null,curSalt=null,curIter=ITER,chain=Promise.resolve(),fails=0,lockMode='login';
 var TE=new TextEncoder(),TD=new TextDecoder();
@@ -467,8 +475,8 @@ function boot(){
     if(!(window.crypto&&window.crypto.subtle)){$('#lockP').textContent='Peramban ini tidak bisa membuka data lama. Buka lewat alamat https.';$('#lk-go').disabled=true;$('#lk-pw').disabled=true;return}
     showLock();return;
   }
-  var data=null;try{var lg=localStorage.getItem(KEY);if(lg)data=sanitize(JSON.parse(lg))}catch(e){}
-  S=data||seedData();unlock();
+  var data=null,mig=false;try{var lg=localStorage.getItem(KEY);if(lg){var rawO=JSON.parse(lg);data=sanitize(rawO);if(!(rawO.fv>=2))mig=true}}catch(e){}
+  S=data||seedData();if(mig){try{persist()}catch(e){}}unlock();
 }
 $('#fLock').addEventListener('submit',async function(e){
   e.preventDefault();var pw=$('#lk-pw').value,err=$('#lk-err'),go=$('#lk-go');err.textContent='';go.disabled=true;
@@ -971,10 +979,10 @@ var acts={
   keySave:function(){var v=$('#api-key').value.trim();if(v.length<20||/\s/.test(v)){toast('Kunci API tidak valid. Tempel kunci lengkap dari penyedia AI');return}S.ai.keys[S.ai.provider]=v;persist();render();toast('Kunci disimpan')},
   keyDel:function(){S.ai.keys[S.ai.provider]='';persist();render();toast('Kunci dihapus')},
   importPick:function(){$('#imp').click()},
-  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],cats:S.cats,accts:S.accts,hacc:S.hacc||[],adj:{},lastAcct:S.lastAcct||'',bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Data contoh dihapus')},
+  clearSample:function(){S={v:1,sample:false,tx:[],budgets:{},goals:[],cats:S.cats,accts:S.accts,fv:2,hacc:S.hacc||[],adj:{},lastAcct:S.lastAcct||'',bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Data contoh dihapus')},
   resetAll:function(el){
     if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Klik lagi untuk menghapus';clearTimeout(armT);armT=setTimeout(function(){el.classList.remove('armed');el.textContent='Hapus semua data'},4000);return}
-    S={v:1,sample:false,tx:[],budgets:{},goals:[],cats:S.cats,accts:S.accts,hacc:S.hacc||[],adj:{},lastAcct:S.lastAcct||'',bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Semua data dihapus');
+    S={v:1,sample:false,tx:[],budgets:{},goals:[],cats:S.cats,accts:S.accts,fv:2,hacc:S.hacc||[],adj:{},lastAcct:S.lastAcct||'',bills:[],rem:S.rem,ai:S.ai};persist();render();toast('Semua data dihapus');
   }
 };
 document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var f=acts[el.dataset.act];if(f)f(el,e)});
@@ -1359,9 +1367,11 @@ $('#fAcct').addEventListener('submit',function(e){
   e.preventDefault();var n=S.accts[editingAcct];if(n===undefined){$('#dAcct').close();return}
   var raw=$('#ac-amt').value.trim(),t=raw===''?0:parseSigned(raw);
   if(raw!==''&&!/\d/.test(raw)){$('#ac-err').textContent='Isi jumlah dengan angka.';return}
-  var x=acctBalances().x[n],a=t-x;
-  if(a)S.adj[n]=a;else delete S.adj[n];
-  persist();$('#dAcct').close();render();toast('Jumlah '+n+' diperbarui');
+  var cur=acctBalances().m[n],d=t-cur;
+  if(!d){$('#dAcct').close();return}
+  var nt={id:uid(),date:nowYMD(),type:d>0?'in':'out',cat:d>0?'Lainnya':'Hidup',desc:'Penyesuaian saldo '+n,amt:Math.abs(d),acct:n};
+  S.tx.push(nt);ui.month=nt.date.slice(0,7);
+  persist();$('#dAcct').close();render();toast(d>0?'Pemasukan '+rp(d)+' dicatat di '+n:'Pengeluaran '+rp(-d)+' dicatat di '+n);
 });
 
 /* ---------- kantong (kategori anggaran) ---------- */
@@ -1631,7 +1641,7 @@ XL.build=function(sh){
   }
   if(W){
     var h3=XL.hdr(W[0],{n:['dompet','nama','rekening'],a:['penyesuaian','saldo awal','selisih'],h:['sembunyi','hidden']},{n:0,a:1,h:3});
-    raw.accts=[];raw.adj={};raw.hacc=[];
+    raw.accts=[];raw.adj={};raw.hacc=[];raw.fv=1;
     W.slice(1).forEach(function(r){
       if(XL.blank(r))return;var n=String(r[h3.n]==null?'':r[h3.n]).trim().slice(0,24);if(!n)return;
       var a=Math.round(XL.toNum(r[h3.a]));
