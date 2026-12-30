@@ -790,6 +790,7 @@ var metaAI=function(p,o){return aiCall(p,o)};metaAI.json=metaJson;
 /* ---------- analisis AI ---------- */
 var AI=null,aiCtl=null;
 var AI_RULES='Kamu analis keuangan pribadi yang jujur dan praktis. Jawab dalam bahasa Indonesia, singkat dan konkret. Jangan pakai simbol markdown (tanpa #, **, atau tabel); gunakan paragraf pendek dan baris yang diawali tanda "- ". Tulis uang sebagai Rupiah, contoh Rp25.000. Hanya pakai angka dari DATA, jangan mengarang. DATA memuat seluruh data aplikasi pengguna, termasuk TOTAL SALDO, saldo tiap dompet, kantong, tagihan, dan target; kamu boleh membaca dan menyebut semuanya, dan pertanyaan tentang saldo dijawab dari DATA itu. Sistem pemilik adalah kantong: tiap kategori punya alokasi, dan sisa = alokasi dikurangi terpakai. Untuk analisis umum, susun: kondisi bulan ini dalam 2 kalimat, 2 sampai 3 temuan (misalnya pola jajan kecil yang berulang, kantong yang menipis, laju belanja dibanding sisa hari), lalu 3 saran yang bisa langsung dilakukan. Ini bukan nasihat investasi atau hukum.';
+function visTotalAll(){var r=acctBalances();return Object.keys(r.m).reduce(function(t,k){return t+r.m[k]},0)}
 function aiCtx(){
   var m=ui.month,pv=HIDE;HIDE=false;
   try{
@@ -814,7 +815,7 @@ function aiCtx(){
 }
 function aiErr(c){var k=keyErr(c);if(k)return k;return c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':c==='refused'?'AI tidak bisa menjawab pertanyaan itu. Coba ubah pertanyaannya.':'Analisis gagal. Coba lagi sebentar lagi.'}
 function aiCard(){
-  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, seluruh data di aplikasi (total saldo, dompet, kantong, tagihan, target, dan transaksi bulan ini) dikirim ke penyedia AI pilihanmu lewat kunci API-mu untuk dianalisis. Atur penyedia dan kuncinya di tab Data.</p>'
+  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, seluruh data di aplikasi (total saldo, dompet, kantong, tagihan, target, dan transaksi bulan ini) dikirim ke penyedia AI pilihanmu lewat kunci API-mu untuk dianalisis. Atur penyedia dan kuncinya di tab Data.</p><p class="ai-n">Total saldo yang akan dikirim: <b>'+rp(visTotalAll())+'</b></p>'
    +'<div class="ai-row"><button type="button" class="btn gold" data-act="aiRun">Analisis '+esc(monthLabel(ui.month))+'</button></div>'
    +'<div class="ai-row"><label class="sr" for="ai-q">Pertanyaan tentang keuanganmu</label><input id="ai-q" maxlength="200" autocomplete="off" placeholder="Tanya, misalnya: apakah jajanku terlalu boros?"><button type="button" class="btn" data-act="aiAsk">Tanya</button></div>'
    +'<div id="ai-box" class="ai-out" aria-live="polite"></div><button type="button" class="btn sm" id="ai-stop" data-act="aiStop" hidden>Hentikan</button></section>';
