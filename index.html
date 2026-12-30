@@ -596,28 +596,32 @@ var TXSTYLE='<style>.txs{list-style:none;margin:0;padding:0;background:var(--sur
  +'.chips{display:flex;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}.chips button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;font-size:14px;color:var(--muted)}.chips button.on{background:var(--navy);color:#fff}'
  +'.ctl input,.ctl select{flex:1;min-width:140px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}</style>';
 
+var HSTYLE='<style>.hscroll{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:22px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.hscroll::-webkit-scrollbar{display:none}.hslide{position:relative;flex:0 0 100%;scroll-snap-align:start;color:#fff;padding:18px 20px;background:radial-gradient(circle at 100% 0,rgba(242,177,52,.30),transparent 46%),linear-gradient(135deg,var(--navy),var(--navy2))}.hslide .hero-n{font-size:clamp(30px,9vw,46px);margin:4px 0 10px}.hslide .hero-s{margin-top:8px}.hero-e{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer}.hdots{display:flex;justify-content:center;gap:6px;margin:8px 0 0}.hdots i{width:6px;height:6px;border-radius:9px;background:var(--line);transition:width .2s}.hdots i.on{width:16px;background:var(--muted)}.fold{margin-bottom:10px}.fold>summary{cursor:pointer;list-style:none;padding:12px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-weight:600;font-size:15px;display:flex;justify-content:space-between}.fold>summary::-webkit-details-marker{display:none}.fold>summary:after{content:"+";color:var(--muted)}.fold[open]>summary:after{content:"\\2212"}.fold[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}.fold>.card,.fold>div,.fold>section{border-top:0;border-top-left-radius:0;border-top-right-radius:0}.fold>.card>h3:first-child{display:none}</style>';
+function fold(t,inner,open){return inner?'<details class="fold"'+(open?' open':'')+'><summary>'+t+'</summary>'+inner+'</details>':''}
 function vRingkasan(){
   var mt=monthTx(ui.month),inc=tot(mt,'in'),out=tot(mt,'out'),net=inc-out;
   var bal=visBal();
   var pct=inc>0?Math.min(100,Math.round(out/inc*100)):(out>0?100:0);
   var sub=inc>0?'Terpakai '+Math.round(out/inc*100)+'% dari pemasukan bulan ini':(out>0?'Belum ada pemasukan tercatat bulan ini':'Belum ada transaksi bulan ini');
-  var h=TXSTYLE+'<section class="hero"><p class="hero-k">Total saldo semua dompet</p><p class="hero-n'+(bal<0?' neg':'')+'">'+rp(bal)+'</p>'
-    +'<div class="hero-bar" role="img" aria-label="'+esc(sub)+'"><span style="width:'+pct+'%"></span></div><p class="hero-s">'+esc(sub)+'</p></section>'
+  var PEN='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var ab=acctBalances(),hA=hiddenAccts(),sl=['<div class="hslide"><p class="hero-k">Total saldo semua dompet</p><p class="hero-n'+(bal<0?' neg':'')+'">'+rp(bal)+'</p><div class="hero-bar" role="img" aria-label="'+esc(sub)+'"><span style="width:'+pct+'%"></span></div><p class="hero-s">'+esc(sub)+'</p></div>'];
+  S.accts.forEach(function(n,i){if(hA[n])return;var v=ab.m[n];sl.push('<div class="hslide"><p class="hero-k">'+esc(n)+'</p><p class="hero-n'+(v<0?' neg':'')+'">'+rp(v)+'</p><p class="hero-s">Dompet</p><button type="button" class="hero-e" data-act="acctEdit" data-i="'+i+'" aria-label="Ubah jumlah '+esc(n)+'">'+PEN+'</button></div>')});
+  if(S.accts.length&&ab.m['']!==0)sl.push('<div class="hslide"><p class="hero-k">Belum ditentukan</p><p class="hero-n'+(ab.m['']<0?' neg':'')+'">'+rp(ab.m[''])+'</p><p class="hero-s">Saldo yang belum punya dompet</p><button type="button" class="hero-e" data-act="acctUn" aria-label="Tentukan tempat saldo">'+PEN+'</button></div>');
+  var h=TXSTYLE+HSTYLE+'<section aria-label="Saldo"><div class="hscroll" tabindex="0">'+sl.join('')+'</div>'+(sl.length>1?'<div class="hdots">'+sl.map(function(_,i){return '<i'+(i?'':' class="on"')+'></i>'}).join('')+'</div>':'')+'</section>'
     +'<div class="tiles" style="grid-template-columns:repeat(2,1fr)"><div class="tile in"><small>Pemasukan '+esc(monthShort(ui.month))+'</small><b>'+rp(inc)+'</b></div><div class="tile out"><small>Pengeluaran '+esc(monthShort(ui.month))+'</small><b>'+rp(out)+'</b></div></div>';
   if(!S.tx.length){return h+'<div class="card empty"><b>Mulai dengan satu catatan</b>Ketuk tombol Catat untuk memasukkan pemasukan atau pengeluaran pertamamu.</div>'}
   var jd='';
   if(ui.month===THIS_M&&S.budgets['Hidup']>0&&!hiddenSet()['Hidup']){var left=S.budgets['Hidup']-(byCat(mt)['Hidup']||0),dl=daysIn(THIS_M)-today.getDate()+1;
-    jd='<section class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Jatah harian Hidup</h3><p style="color:var(--muted);font-size:14px">Sisa '+rp(left)+' untuk '+dl+' hari, termasuk hari ini</p></div><b style="font:800 30px var(--f-display);letter-spacing:-.03em;color:var(--'+(left<0?'out':'in')+')">'+rp(Math.max(0,Math.floor(left/dl)))+'</b></section>'}
+    jd='<section class="card" style="margin-bottom:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0;font-size:15px">Jatah harian Hidup</h3><p style="color:var(--muted);font-size:13px">Sisa '+rp(left)+' untuk '+dl+' hari</p></div><b style="font:800 24px var(--f-display);letter-spacing:-.03em;color:var(--'+(left<0?'out':'in')+')">'+rp(Math.max(0,Math.floor(left/dl)))+'</b></section>'}
   var sel=(function(){var a=monthTx(ui.month);return monthShort(ui.month)+': masuk <b>'+rp(tot(a,'in'))+'</b>, keluar <b>'+rp(tot(a,'out'))+'</b>'})();
-  h+=jd+'<div class="grid2"><section class="card"><h3>Arus kas 6 bulan</h3><div class="legend"><span><i style="background:var(--in)"></i>Pemasukan</span><span><i style="background:var(--out)"></i>Pengeluaran</span></div>'+cashChart()+'<p class="cap">Ketuk batang untuk pindah bulan. '+sel+'</p></section>'
-   +'<section class="card"><h3>Ke mana uangnya pergi</h3>'+(out>0?donut(byCat(mt),out):'<p class="empty">Belum ada pengeluaran bulan ini.</p>')+'</section></div>';
   var ins=insights(ui.month);
   var recent=mt.slice().sort(function(a,b){return b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id))}).slice(0,5);
-  h+='<div class="grid2" style="grid-template-columns:1fr 1.45fr">'
-   +'<section class="card"><h3>Catatan bulan ini</h3>'+(ins.length?'<ul class="insights">'+ins.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>':'<p class="empty">Belum ada yang bisa dianalisis.</p>')+'</section>'
-   +'<section><div class="page-h" style="margin:4px 0 8px"><h3 style="font-size:17px;font-weight:600">Transaksi terakhir</h3><a href="#transaksi" style="font-size:14px;color:var(--ink);font-weight:600">Lihat semua</a></div>'
-   +(recent.length?'<ul class="txs">'+recent.map(txRow).join('')+'</ul>':'<div class="card empty">Belum ada transaksi.</div>')+'</section></div>';
-  return h+aiCard();
+  h+=jd+'<section class="card" style="margin-bottom:12px"><h3>Arus kas 6 bulan</h3><div class="legend"><span><i style="background:var(--in)"></i>Pemasukan</span><span><i style="background:var(--out)"></i>Pengeluaran</span></div>'+cashChart()+'<p class="cap">Ketuk batang untuk pindah bulan. '+sel+'</p></section>'
+   +'<section style="margin-bottom:12px"><div class="page-h" style="margin:4px 0 8px"><h3 style="font-size:17px;font-weight:600">Transaksi terakhir</h3><a href="#transaksi" style="font-size:14px;color:var(--ink);font-weight:600">Lihat semua</a></div>'
+   +(recent.length?'<ul class="txs">'+recent.map(txRow).join('')+'</ul>':'<div class="card empty">Belum ada transaksi.</div>')+'</section>'
+   +fold('Ke mana uangnya pergi','<section class="card">'+(out>0?donut(byCat(mt),out):'<p class="empty">Belum ada pengeluaran bulan ini.</p>')+'</section>')
+   +fold('Catatan bulan ini','<section class="card">'+(ins.length?'<ul class="insights">'+ins.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>':'<p class="empty">Belum ada yang bisa dianalisis.</p>')+'</section>');
+  return h+(AI?fold('Analisis AI',aiCard()):aiCard());
 }
 
 function filtered(){
@@ -1091,7 +1095,7 @@ function repCard(){
   return '<section class="card rep-card'+(r.sun?' sun':'')+'"><h3>Laporan mingguan</h3><p class="cap">'+(r.sun?'Hari Minggu, ringkasan minggu ini siap dibagikan.':'Ringkasan minggu lalu ('+esc(shortDate(r.s))+' sampai '+esc(shortDate(r.e))+').')+'</p><div class="rep">'+esc(reportText())+'</div><div class="bill-a"><button type="button" class="btn sm primary" data-act="repShare">Bagikan</button><button type="button" class="btn sm" data-act="repCopy">Salin</button></div></section>';
 }
 var vR0=views.ringkasan;
-views.ringkasan=function(){var r=repCard(),sun=weekRange().sun;return BILLSTYLE+alertsHTML()+(sun?r:'')+vR0()+(sun?'':r)};
+views.ringkasan=function(){var r=repCard(),sun=weekRange().sun;return BILLSTYLE+alertsHTML()+vR0()+fold('Laporan mingguan',r,sun)};
 views.tagihan=vTagihan;
 
 /* kalender (.ics) */
@@ -1262,7 +1266,7 @@ views.data=function(){var h=vData0(),i=h.lastIndexOf('<section class="card"><h3>
   var add=ACSTYLE+acctSettings()+themeSettings();
   return i<0?h+add:h.slice(0,i)+add+h.slice(i)};
 var vR1=views.ringkasan;
-views.ringkasan=function(){var h=vR1(),k=h.indexOf('<div class="grid2">'),c=ACSTYLE+acctCard();return k<0?h+c:h.slice(0,k)+c+h.slice(k)};
+views.ringkasan=function(){return vR1()};
 Object.assign(acts,{
   acctAdd:function(){
     var i=$('#acct-new'),n=i.value.trim().slice(0,24);
@@ -1686,6 +1690,7 @@ views.data=function(){var h=vD2(),i=h.indexOf('<section class="card"><h3>Mulai d
   var c='<section class="card"><h3>Excel</h3><p>Ekspor semua data ke berkas .xlsx dengan sheet Transaksi, Anggaran, Tagihan, Target, dan Dompet. Berkas itu juga bisa diedit di Excel lalu diimpor lagi. Impor mengganti sheet yang ada di berkas.</p><div class="row"><button type="button" class="btn primary" data-act="xlsxExport">Ekspor Excel</button><button type="button" class="btn" data-act="xlsxPick">Impor Excel</button></div></section>';
   return i<0?h+c:h.slice(0,i)+c+h.slice(i)};
 
+document.addEventListener('scroll',function(e){var t=e.target;if(!t||!t.classList||!t.classList.contains('hscroll'))return;var d=t.parentNode.querySelectorAll('.hdots i'),k=Math.round(t.scrollLeft/Math.max(1,t.clientWidth));for(var i=0;i<d.length;i++)d[i].classList.toggle('on',i===k)},true);
 var vR3=views.ringkasan;views.ringkasan=function(){return withHide(vR3)};
 window.addEventListener('hashchange',route);
 boot();
