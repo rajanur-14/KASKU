@@ -789,23 +789,32 @@ var metaAI=function(p,o){return aiCall(p,o)};metaAI.json=metaJson;
 
 /* ---------- analisis AI ---------- */
 var AI=null,aiCtl=null;
-var AI_RULES='Kamu analis keuangan pribadi yang jujur dan praktis. Jawab dalam bahasa Indonesia, singkat dan konkret. Jangan pakai simbol markdown (tanpa #, **, atau tabel); gunakan paragraf pendek dan baris yang diawali tanda "- ". Tulis uang sebagai Rupiah, contoh Rp25.000. Hanya pakai angka dari DATA, jangan mengarang. Sistem pemilik adalah kantong: tiap kategori punya alokasi, dan sisa = alokasi dikurangi terpakai. Untuk analisis umum, susun: kondisi bulan ini dalam 2 kalimat, 2 sampai 3 temuan (misalnya pola jajan kecil yang berulang, kantong yang menipis, laju belanja dibanding sisa hari), lalu 3 saran yang bisa langsung dilakukan. Ini bukan nasihat investasi atau hukum.';
-function aiCtx(){return withHide(aiCtx0)}
-function aiCtx0(){
-  var m=ui.month,mt=monthTx(m),inc=tot(mt,'in'),out=tot(mt,'out'),bc=byCat(mt);
-  var L=['Bulan: '+monthLabel(m)+' (tanggal hari ini '+TODAY+')','Pemasukan: '+inc,'Pengeluaran: '+out,'Selisih: '+(inc-out),'Kantong (alokasi | terpakai | sisa):'];
-  var hs=hiddenSet();OUT.forEach(function(c){if(hs[c])return;var b=S.budgets[c]||0,s=bc[c]||0;L.push('- '+c+': '+b+' | '+s+' | '+(b-s))});
-  if(m===THIS_M)L.push('Sisa hari bulan ini termasuk hari ini: '+(daysIn(m)-today.getDate()+1));
-  if(S.goals.length){L.push('Target tabungan:');S.goals.forEach(function(g){L.push('- '+g.name+': '+g.saved+' dari '+g.target+(g.due?', tenggat '+g.due:''))})}
-  var prev=[];for(var k=1;k<=3;k++){var pm=shiftMonth(m,-k),a=monthTx(pm);if(a.length)prev.push(monthLabel(pm)+': masuk '+tot(a,'in')+', keluar '+tot(a,'out'))}
-  if(prev.length)L.push('Bulan sebelumnya: '+prev.join('; '));
-  L.push('Transaksi bulan ini (tanggal|jenis|kategori|catatan|jumlah):');
-  mt.slice().sort(function(a,b){return a.date.localeCompare(b.date)}).slice(0,150).forEach(function(t){L.push(t.date+'|'+(t.type==='in'?'masuk':'keluar')+'|'+t.cat+'|'+t.desc+'|'+t.amt)});
-  return L.join('\n');
+var AI_RULES='Kamu analis keuangan pribadi yang jujur dan praktis. Jawab dalam bahasa Indonesia, singkat dan konkret. Jangan pakai simbol markdown (tanpa #, **, atau tabel); gunakan paragraf pendek dan baris yang diawali tanda "- ". Tulis uang sebagai Rupiah, contoh Rp25.000. Hanya pakai angka dari DATA, jangan mengarang. DATA memuat seluruh data aplikasi pengguna, termasuk TOTAL SALDO, saldo tiap dompet, kantong, tagihan, dan target; kamu boleh membaca dan menyebut semuanya, dan pertanyaan tentang saldo dijawab dari DATA itu. Sistem pemilik adalah kantong: tiap kategori punya alokasi, dan sisa = alokasi dikurangi terpakai. Untuk analisis umum, susun: kondisi bulan ini dalam 2 kalimat, 2 sampai 3 temuan (misalnya pola jajan kecil yang berulang, kantong yang menipis, laju belanja dibanding sisa hari), lalu 3 saran yang bisa langsung dilakukan. Ini bukan nasihat investasi atau hukum.';
+function aiCtx(){
+  var m=ui.month,pv=HIDE;HIDE=false;
+  try{
+    var mt=monthTx(m),inc=tot(mt,'in'),out=tot(mt,'out'),bc=byCat(mt),hs=hiddenSet(),ha=hiddenAccts();
+    var ab=acctBalances(),total=Object.keys(ab.m).reduce(function(t,k){return t+ab.m[k]},0);
+    var L=['Bulan yang dilihat: '+monthLabel(m)+' (tanggal hari ini '+TODAY+')',
+      'TOTAL SALDO semua dompet saat ini: '+total];
+    var wl=[];S.accts.forEach(function(n){wl.push(n+': '+ab.m[n]+(ha[n]?' (disembunyikan dari Ringkasan)':''))});
+    if(ab.m[''])wl.push('Belum ditentukan: '+ab.m['']);
+    if(wl.length)L.push('Saldo per dompet: '+wl.join('; '));
+    L.push('Pemasukan bulan ini: '+inc,'Pengeluaran bulan ini: '+out,'Selisih bulan ini: '+(inc-out),'Kantong (alokasi | terpakai | sisa):');
+    OUT.forEach(function(c){var b=S.budgets[c]||0,sp=bc[c]||0;L.push('- '+c+(hs[c]?' (disembunyikan)':'')+': '+b+' | '+sp+' | '+(b-sp))});
+    if(m===THIS_M)L.push('Sisa hari bulan ini termasuk hari ini: '+(daysIn(m)-today.getDate()+1));
+    if(S.goals.length){L.push('Target tabungan:');S.goals.forEach(function(g){L.push('- '+g.name+': '+g.saved+' dari '+g.target+(g.due?', tenggat '+g.due:''))})}
+    if(S.bills.length){L.push('Tagihan (nama | nominal | jadwal | jatuh tempo berikutnya):');S.bills.forEach(function(b){var nx=billNext(b);L.push('- '+b.name+' | '+b.amt+' | '+(b.rep==='once'?'sekali bayar':'tiap bulan tanggal '+b.day)+' | '+(nx?nx.date:'lunas'))})}
+    var prev=[];for(var k=1;k<=5;k++){var pm=shiftMonth(m,-k),a=monthTx(pm);if(a.length)prev.push(monthLabel(pm)+': masuk '+tot(a,'in')+', keluar '+tot(a,'out'))}
+    if(prev.length)L.push('Bulan sebelumnya: '+prev.join('; '));
+    L.push('Transaksi bulan ini (tanggal|jenis|kategori|dompet|catatan|jumlah):');
+    mt.slice().sort(function(x,y){return x.date.localeCompare(y.date)}).slice(0,120).forEach(function(t){L.push(t.date+'|'+(t.type==='in'?'masuk':'keluar')+'|'+t.cat+'|'+(t.acct||'-')+'|'+t.desc+'|'+t.amt)});
+    return L.join('\n');
+  }finally{HIDE=pv}
 }
 function aiErr(c){var k=keyErr(c);if(k)return k;return c==='rate_limited'?'Terlalu sering, atau batas pemakaian akun API-mu tercapai. Coba lagi nanti.':c==='not_granted'?'Izin untuk memakai AI belum diberikan di halaman ini.':c==='session_expired'?'Sesi berakhir. Muat ulang halaman, lalu coba lagi.':c==='refused'?'AI tidak bisa menjawab pertanyaan itu. Coba ubah pertanyaannya.':'Analisis gagal. Coba lagi sebentar lagi.'}
 function aiCard(){
-  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, ringkasan dan transaksi bulan ini dikirim ke penyedia AI pilihanmu lewat kunci API-mu untuk dianalisis. Atur penyedia dan kuncinya di tab Data.</p>'
+  return '<section class="card ai" id="ai"'+(AI?'':' hidden')+'><h3>Analisis AI</h3><p class="ai-n">Saat kamu menekan tombol, seluruh data di aplikasi (total saldo, dompet, kantong, tagihan, target, dan transaksi bulan ini) dikirim ke penyedia AI pilihanmu lewat kunci API-mu untuk dianalisis. Atur penyedia dan kuncinya di tab Data.</p>'
    +'<div class="ai-row"><button type="button" class="btn gold" data-act="aiRun">Analisis '+esc(monthLabel(ui.month))+'</button></div>'
    +'<div class="ai-row"><label class="sr" for="ai-q">Pertanyaan tentang keuanganmu</label><input id="ai-q" maxlength="200" autocomplete="off" placeholder="Tanya, misalnya: apakah jajanku terlalu boros?"><button type="button" class="btn" data-act="aiAsk">Tanya</button></div>'
    +'<div id="ai-box" class="ai-out" aria-live="polite"></div><button type="button" class="btn sm" id="ai-stop" data-act="aiStop" hidden>Hentikan</button></section>';
